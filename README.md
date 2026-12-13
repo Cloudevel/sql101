@@ -2,7 +2,7 @@
 
 [![SQL](https://img.shields.io/badge/SQL-ANSI-336791?style=for-the-badge)](https://modern-sql.com/standard)
 [![DuckDB](https://img.shields.io/badge/Motor-DuckDB-FFF000?style=for-the-badge&logo=duckdb&logoColor=black)](https://duckdb.org/)
-[![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.15-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Codespaces](https://img.shields.io/badge/GitHub-Codespaces-brightgreen?style=for-the-badge&logo=github&logoColor=white)](https://codespaces.new/Cloudevel/cd601)
 [![License](https://img.shields.io/badge/License-CC--BY%204.0-blue.svg?style=for-the-badge)](LICENSE)
 
@@ -27,7 +27,7 @@ Ninguno. No se requiere experiencia previa con *SQL* ni con *Python*: el código
 
 ## 🚀 Acerca del Taller
 
-Un taller de **6 horas** sobre *notebooks* de *Jupyter* que corren en **GitHub Codespaces**. Cada consulta se escribe y se ejecuta directamente en una celda. Al completarlo serás capaz de:
+Un taller sobre *notebooks* de *Jupyter* que corren en **GitHub Codespaces**. Cada consulta se escribe y se ejecuta directamente en una celda. Al completarlo serás capaz de:
 
 * **Consultar datos:** seleccionar, filtrar, ordenar y manejar valores nulos correctamente.
 * **Construir indicadores:** agregaciones, agrupamiento y conteo condicional.
@@ -62,6 +62,7 @@ A lo largo del taller se analizan los datos de **TheLook**, una tienda de ropa e
 
 * Los *notebooks* de «Introducción» a «Denormalización» terminan con **ejercicios de clase** y, en la sección **Práctica adicional**, ejercicios y retos para resolver fuera de clase, de forma autónoma.
 * Las versiones resueltas están en `soluciones/` (`NN_..._soluciones.ipynb`).
+* El **autoestudio** está en `autoestudio/`: un notebook por tema, del 00 al 08, para practicar sin instructor, empezando por [«Sistemas de almacenamiento de datos, tablas y por qué SQL»](autoestudio/00_autoestudio_almacenes_y_tablas.ipynb). Sus versiones resueltas están en `autoestudio/soluciones/`, y los términos técnicos se explican en el [glosario](autoestudio/glosario.md).
 
 ### 📚 Contenidos
 
@@ -119,12 +120,12 @@ A lo largo del taller se analizan los datos de **TheLook**, una tienda de ropa e
 3. Haz clic en **"Create codespace on main"**.
 
 El entorno se iniciará automáticamente con:
-* *Python* 3.12
+* *Python* 3.15
 * Extensiones de *Python* y *Jupyter* para VS Code
-* *DuckDB* y *JupySQL* con versiones fijadas en `requirements.txt`
+* *DuckDB* y *JupySQL* con versiones mínimas y topes en `requirements.txt`
 * Los datos del taller ya generados en `data/thelook.duckdb`
 
-La primera vez tarda unos minutos. Después abre [«Introducción»](01_introduccion.ipynb), elige el kernel **Python 3.12** (`/usr/local/bin/python`) en **Select Kernel** y ejecuta las celdas en orden con `Shift + Enter`.
+La primera vez tarda unos minutos. Después abre [«Introducción»](01_introduccion.ipynb), elige el kernel **Python 3.15** (`/usr/local/bin/python`) en **Select Kernel** y ejecuta las celdas en orden con `Shift + Enter`.
 
 > ⚠️ «Tablas, vistas y carga de datos» y «Denormalización» escriben en una base de trabajo (`data/curso.duckdb`) que sólo un *notebook* puede tener abierta a la vez. Antes de abrir una de ellas, cierra el *kernel* de las otras (**Kernel → Shut Down**). Los *notebooks* de «Introducción» a «Funciones de ventana» abren los datos en sólo lectura y pueden usarse al mismo tiempo.
 
@@ -138,7 +139,7 @@ Si prefieres trabajar en tu máquina:
 git clone https://github.com/Cloudevel/cd601.git
 cd cd601
 
-# Crear entorno virtual (Python 3.12)
+# Crear entorno virtual (Python 3.15)
 python -m venv venv
 source venv/bin/activate  # En Windows: venv\Scripts\activate
 

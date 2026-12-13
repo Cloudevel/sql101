@@ -58,12 +58,12 @@ En clase se resuelven **23 ejercicios** y ningún reto. La sección **Práctica 
 
 - Recordar a los alumnos que traigan una cuenta de GitHub con horas disponibles de *Codespaces*.
 - *Codespace* creado desde `main`; `postCreateCommand` terminado y `data/thelook.duckdb` presente.
-- Workflow `notebooks-smoke.yml` en verde: los *notebooks* de «Introducción» a «Denormalización» y sus soluciones corren de principio a fin.
-- Material de la sesión publicado.
+- Workflow `autoestudio.yml` en verde: los *notebooks* de «Introducción» a «Denormalización» y sus soluciones corren de principio a fin.
+- Material de la clase publicado.
 
-## Checklist de cierre de sesión
+## Checklist de cierre de la clase
 
-- Se cubrieron los objetivos de la sesión.
+- Se cubrieron los objetivos de la clase.
 - Asistencia registrada.
 - Grabación y práctica publicadas.
 - Dudas frecuentes registradas para mejorar los *notebooks*.
@@ -75,5 +75,5 @@ En clase se resuelven **23 ejercicios** y ningún reto. La sección **Práctica 
 - **Error al repetir «Tablas, vistas y carga de datos» o «Denormalización»:** cada lección reinicia su esquema (`analitica` o `modelo`) al comenzar; ejecutar desde la celda de configuración, en orden.
 - **Alumnos que copian consultas a otro motor:** es lo esperado. Si algo falla, revisar las notas de dialecto (comillas, `FETCH FIRST`, fechas).
 - **Resultados vacíos inesperados:** casi siempre es una comparación con `= NULL` o un filtro de texto con mayúsculas distintas.
-- **Cambios del ecosistema:** las versiones están fijadas en `requirements.txt`; no actualizar durante una edición. `MERGE` requiere *DuckDB* 1.4 o superior.
+- **Cambios del ecosistema:** las versiones mínimas (las probadas) y su tope en la siguiente versión mayor están en `requirements.txt`; se puede instalar la versión indicada o una posterior compatible. `MERGE` requiere *DuckDB* 1.4 o superior.
 - **Tiempo insuficiente:** la agenda ya deja la práctica adicional fuera de clase y presenta la construcción de la tabla ancha como demostración. `MERGE` se resuelve como ejercicio en clase. Si aún falta tiempo, compactar las notas de dialecto y no abrir la práctica adicional en aula.
