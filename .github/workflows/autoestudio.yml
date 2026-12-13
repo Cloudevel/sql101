@@ -1,0 +1,141 @@
+# Integración continua (CI) de sql101
+#
+# ¿Qué es esto?
+#   GitHub Actions es un servicio que, cada vez que alguien sube cambios al repositorio,
+#   arranca una computadora temporal y ejecuta una lista de pasos. Este archivo es esa lista.
+#   Sirve para comprobar, sin intervención humana, que todos los cuadernos (notebooks) del curso
+#   se ejecutan de principio a fin y que no se coló ninguna contraseña.
+#
+# Qué comprueba (dos trabajos independientes, llamados "jobs"):
+#   1. cuadernos -> TODOS los cuadernos del curso con Python 3.15 y DuckDB (una base de datos
+#                   que vive en un archivo local, sin servidor ni cuentas):
+#                     - los cuadernos de clase 01 a 08 y sus soluciones (carpetas raíz y soluciones/);
+#                     - los cuadernos de autoestudio 00 a 08 y sus soluciones (carpeta autoestudio/).
+#   2. gitleaks  -> busca secretos (contraseñas, llaves, tokens) en los archivos y en el historial.
+#
+# No se necesita ninguna contraseña ni acceso a internet para los datos: los datos del curso son
+# ficticios y se generan aquí mismo con scripts/generar_datos.py y scripts/cargar_datos.py.
+#
+# Errores a propósito:
+#   Algunas celdas fallan intencionalmente para enseñar cómo luce un error. Llevan la etiqueta
+#   "raises-exception" en el cuaderno; el ejecutor (scripts/ejecutar_autoestudio.py) las tolera.
+#   Se usa en modo estricto (--estricto): además, si una celda marcada como "debe fallar" deja de
+#   fallar (por ejemplo, porque una versión nueva de DuckDB cambió su comportamiento), la CI falla
+#   y avisa que la explicación del cuaderno quedó desactualizada.
+name: CI sql101
+
+on:
+  # Se ejecuta al subir cambios a la rama principal...
+  push:
+    branches: [main]
+    paths:
+      - "*.ipynb"
+      - "soluciones/**"
+      - "autoestudio/**"
+      - "scripts/**"
+      - "requirements*.txt"
+      - ".github/workflows/autoestudio.yml"
+  # ...y en cada solicitud de cambios (pull request) que toque esos mismos archivos.
+  pull_request:
+    paths:
+      - "*.ipynb"
+      - "soluciones/**"
+      - "autoestudio/**"
+      - "scripts/**"
+      - "requirements*.txt"
+      - ".github/workflows/autoestudio.yml"
+  # Permite lanzarlo a mano desde la pestaña Actions de GitHub.
+  workflow_dispatch:
+
+# Permisos mínimos: el flujo solo puede LEER el repositorio. No publica ni modifica nada.
+permissions:
+  contents: read
+
+# Si llega un cambio nuevo en la misma rama mientras corre una ejecución anterior,
+# la anterior se cancela: ahorra tiempo y minutos de cómputo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Trabajo 1: todos los cuadernos, con Python 3.15 y DuckDB.
+  # ---------------------------------------------------------------------------
+  cuadernos:
+    name: Cuadernos de clase y autoestudio (Python 3.15 + DuckDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no deja el token de GitHub guardado en el disco
+
+      - name: Instalar Python 3.15
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip # guarda las descargas de pip para que la próxima ejecución sea más rápida
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generar los datos del curso
+        # Los datos no están en el repositorio: se crean con estos scripts (datos ficticios).
+        # El primero escribe los CSV y el segundo construye la base data/thelook.duckdb
+        # que abren los cuadernos.
+        run: |
+          python scripts/generar_datos.py
+          python scripts/cargar_datos.py
+          test -f data/thelook.duckdb   # falla si la base del curso no se creó
+
+      - name: Ejecutar los cuadernos de clase (01-08) y sus soluciones
+        run: |
+          python scripts/ejecutar_autoestudio.py --estricto \
+            [0-9][0-9]_*.ipynb \
+            soluciones/[0-9][0-9]_*_soluciones.ipynb
+
+      - name: Ejecutar los cuadernos de autoestudio (00-08) y sus soluciones
+        run: |
+          python scripts/ejecutar_autoestudio.py --estricto \
+            autoestudio/[0-9][0-9]_*.ipynb \
+            autoestudio/soluciones/[0-9][0-9]_*_soluciones.ipynb
+
+  # ---------------------------------------------------------------------------
+  # Trabajo 2: búsqueda de secretos con gitleaks.
+  # Se usa el programa oficial descargado y verificado con su suma de control (SHA-256),
+  # en lugar de la action de terceros, que exige licencia en organizaciones.
+  # La opción --redact oculta el valor del secreto en el registro público de la ejecución.
+  # La versión se fija a mano: al publicarse una nueva hay que cambiar el número y la suma.
+  # ---------------------------------------------------------------------------
+  gitleaks:
+    name: Búsqueda de secretos (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # Suma de control publicada en el archivo gitleaks_8.30.1_checksums.txt de la versión oficial.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - name: Descargar el repositorio con TODO su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 0 = historial completo, para revisar también los cambios antiguos
+          persist-credentials: false
+
+      - name: Instalar gitleaks (con verificación de integridad)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+
+      - name: Buscar secretos en los archivos actuales
+        run: ./gitleaks dir . --redact --no-banner --verbose
+
+      - name: Buscar secretos en el historial de git
+        run: ./gitleaks git . --redact --no-banner --verbose

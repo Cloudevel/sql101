@@ -1,5 +1,7 @@
 # Mantiene al día lo que está fijado por versión o por SHA:
-# las actions de los workflows y las dependencias de Python de requirements.txt.
+#   - las actions de los workflows (se fijan por SHA, con la versión en un comentario);
+#   - las dependencias de Python de requirements.txt;
+#   - la imagen base del entorno de desarrollo (devcontainer, en .devcontainer/).
 # Dependabot abre pull requests; nada se actualiza sin revisión.
 version: 2
 updates:
@@ -8,6 +10,10 @@ updates:
     schedule:
       interval: monthly
   - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: devcontainers
     directory: /
     schedule:
       interval: monthly
