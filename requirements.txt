@@ -1,4 +1,4 @@
-# Entorno del curso cd601 "SQL para Ingeniería y Analítica de Datos" (Python 3.15; probado también con la serie 3.14).
+# Entorno del curso sql101 "SQL para Ingeniería y Analítica de Datos" (Python 3.15; probado también con la serie 3.14).
 # Versiones mínimas (>=) = las versiones con las que se probó el material (13-dic-2026), con tope en la siguiente
 # versión mayor (<) para que una actualización futura no deje inestable el código.
 # Motor de base de datos (MERGE requiere DuckDB 1.4 o superior)
