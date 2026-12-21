@@ -24,10 +24,11 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+matplotlib.rcParams["svg.hashsalt"] = "sql101-diagramas"
 
 import matplotlib.font_manager as font_manager
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, PathPatch
+from matplotlib.patches import Circle, FancyBboxPatch, FancyArrowPatch, PathPatch
 from matplotlib.path import Path as MplPath
 
 
@@ -44,6 +45,13 @@ YELLOW = "#E8F2A1"
 WHITE = "#FFFFFF"
 TEXT = "#1A1A1A"
 LIGHT_GREY = "#F7F8FA"
+SOURCE_FILL = "#EEF1F4"  # encabezado de tablas de origen (entradas)
+SOURCE_EDGE = "#8C98A6"  # borde neutro de tablas de origen
+DIM_MIX = 0.55  # proporción de blanco al atenuar filas descartadas
+PALE_RED = "#F8D7DA"  # resultado inflado
+NOTE_GREY = "#6B7280"
+FAINT = "#B8C0C9"
+PROD_HDR_W = 0.72  # encabezado «productos», más ancho que la celda de datos
 
 FONT_CANDIDATES = [
     Path("/usr/share/fonts/truetype/sand-box/custom/Source Sans Pro"),
@@ -332,12 +340,12 @@ def sql_banner(ax, x, y, text, fontsize=8.2, ha="left"):
     )
 
 
-def save(fig, stem: str) -> list[Path]:
+def save(fig, stem: str, pad: float = 0.18) -> list[Path]:
     OUT.mkdir(parents=True, exist_ok=True)
     paths = []
     for ext in ("png", "svg"):
         path = OUT / f"{stem}.{ext}"
-        fig.savefig(path, dpi=200, facecolor=WHITE, edgecolor="none", bbox_inches="tight", pad_inches=0.18)
+        fig.savefig(path, dpi=200, facecolor=WHITE, edgecolor="none", bbox_inches="tight", pad_inches=pad)
         paths.append(path)
     plt.close(fig)
     return paths
@@ -430,6 +438,48 @@ def orden_evaluacion(ax, x0, x1, y, with_arrow=True):
             zorder=4,
             clip_on=False,
         )
+
+
+def tint(hex_color: str, amount: float = DIM_MIX) -> str:
+    """Mezcla un color con blanco (amount = proporción de blanco)."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    mix = lambda c: round(c + (255 - c) * amount)
+    return f"#{mix(r):02X}{mix(g):02X}{mix(b):02X}"
+
+
+def source_header(ax, x, y, w, h, title, fontsize=10):
+    """Encabezado de tabla de origen: relleno gris suave y borde neutro."""
+    rounded(ax, x, y, w, h, SOURCE_FILL, SOURCE_EDGE, lw=LW_HEAD, radius=0.14, zorder=2)
+    ax.text(
+        x + w / 2, y + h / 2, title, ha="center", va="center", fontsize=fontsize,
+        fontproperties=FONT_BOLD, color=TEXT, zorder=4, linespacing=1.05,
+    )
+
+
+def title_text(ax, x, y, text, fontsize):
+    """Frase inicial del diagrama: en negritas y 2-3 pt más grande."""
+    ax.text(
+        x, y, text, ha="left", va="top", fontsize=fontsize, fontproperties=FONT_BOLD,
+        color=NAVY_DARK, zorder=5, clip_on=False,
+    )
+
+
+def short_arrow(ax, x0, x1, y, color=NAVY, lw=1.2):
+    """Flecha horizontal corta (→) de x0 a x1."""
+    ax.annotate(
+        "", xy=(x1, y), xytext=(x0, y),
+        arrowprops=dict(arrowstyle="-|>", color=color, lw=lw, mutation_scale=9),
+        zorder=3, clip_on=False,
+    )
+
+
+def ghost_pill(ax, cx, cy, w, mark="×"):
+    """Contorno punteado tenue en el hueco de una fila descartada, con una × gris clara."""
+    rounded(ax, cx - w / 2, cy - PILL_H / 2, w, PILL_H, "none", FAINT, lw=1.0,
+            ls=(0, (2.2, 2.0)), radius=min(RADIUS, PILL_H * 0.30), zorder=2)
+    ax.text(cx, cy, mark, ha="center", va="center", fontsize=9, fontproperties=FONT_REGULAR,
+            color=FAINT, zorder=3, clip_on=False)
 
 
 # ---------------------------------------------------------------------------
@@ -581,9 +631,9 @@ def _draw_brand_dept_column(ax, x, w, y_hdr, y_data, rows, with_ellipsis=True):
     pill_w = (w - 0.10) / 2 - 0.04
     c1 = x + w / 2 - (pill_w + 0.05) / 2
     c2 = x + w / 2 + (pill_w + 0.05) / 2
-    # encabezado vacío, como en la figura de referencia
-    pill(ax, c1, y_hdr, "", fill=WHITE, w=pill_w, h=PILL_H)
-    pill(ax, c2, y_hdr, "", fill=WHITE, edge=CRIMSON, w=pill_w, h=PILL_H)
+    # nombres de columna en la fila de encabezado
+    pill(ax, c1, y_hdr, "brand", fill=WHITE, w=pill_w, h=PILL_H, fontsize=7.4)
+    pill(ax, c2, y_hdr, "department", fill=WHITE, edge=CRIMSON, w=pill_w, h=PILL_H, fontsize=7.4)
     data_ys = ys[:-1] if with_ellipsis else ys
     for (brand, dept), y in zip(rows, data_ys):
         pill(ax, c1, y, brand, fill=brand_fill(brand), w=pill_w, fontsize=7.6)
@@ -594,7 +644,8 @@ def _draw_brand_dept_column(ax, x, w, y_hdr, y_data, rows, with_ellipsis=True):
     return ys, c1, c2, pill_w
 
 
-def _draw_group_count_having(ax, xs, widths, y_data, show_select=False, select_xs=None):
+def _draw_group_count_having(ax, xs, widths, y_data, show_select=False, select_xs=None, mark_discarded=False,
+                            header_names=False, y_hdr=None):
     """Dibuja GROUP BY (marca), COUNT(*), HAVING y, si aplica, SELECT y ORDER BY."""
     n = len(GROUP_COUNTS) + 1  # + elipsis
     ys = stack_y(y_data, n)
@@ -604,15 +655,17 @@ def _draw_group_count_having(ax, xs, widths, y_data, show_select=False, select_x
     cxc = xs[1] + widths[1] / 2
     cxh = xs[2] + widths[2] / 2
     pw = min(widths[0] - 0.12, 1.15)
+    if header_names:
+        pill(ax, cxg, y_hdr, "brand", fill=WHITE, w=pw, fontsize=7.4)
     for (brand, nprod), y in zip(GROUP_COUNTS, group_ys):
         pill(ax, cxg, y, brand, fill=brand_fill(brand), w=pw, fontsize=7.6)
-        # llave de un solo renglón hacia el conteo
-        y_top, y_bot = y + PILL_H / 2 + 0.02, y - PILL_H / 2 - 0.02
-        tip_x, tip_y = curly_brace(ax, xs[0] + widths[0] + 0.02, y_bot, y_top, depth=0.14)
+        # flecha corta del grupo hacia su conteo
         pill(ax, cxc, y, nprod, fill=brand_fill(brand), w=CELL + 0.06, fontsize=9)
-        ax.plot([tip_x, cxc - (CELL + 0.06) / 2 - 0.01], [tip_y, y], color=NAVY, lw=1.2, zorder=3, solid_capstyle="round")
+        short_arrow(ax, cxg + pw / 2 + 0.03, cxc - (CELL + 0.06) / 2 - 0.03, y)
         if nprod > 35:
             pill(ax, cxh, y, nprod, fill=brand_fill(brand), w=CELL + 0.06, fontsize=9)
+        elif mark_discarded:
+            ghost_pill(ax, cxh, y, CELL + 0.06)
     pill(ax, cxg, ell_y, "…", fill=WHITE, w=pw, fontsize=11)
     # SELECT se alinea con HAVING (aún sin ordenar). ORDER BY reordena.
     if show_select:
@@ -622,25 +675,36 @@ def _draw_group_count_having(ax, xs, widths, y_data, show_select=False, select_x
         pw2 = min((ws_sel - 0.10) / 2 - 0.03, 1.05)
         c1 = xs_sel + ws_sel / 2 - (pw2 + 0.05) / 2
         c2 = xs_sel + ws_sel / 2 + (pw2 + 0.05) / 2
+        if header_names:
+            pill(ax, c1, y_hdr, "brand", fill=WHITE, w=pw2, fontsize=7.4)
+            pill(ax, c2, y_hdr, "productos", fill=WHITE, w=PROD_HDR_W, fontsize=6.8)
         for brand, nprod, y in having_pairs:
-            pill(ax, c1, y, brand, fill=brand_fill(brand), w=pw2, fontsize=7.4)
-            pill(ax, c2, y, nprod, fill=brand_fill(brand), w=CELL + 0.04, fontsize=8.5)
+            pill(ax, c1, y, brand, fill=brand_fill(brand), w=pw2, fontsize=8.3)
+            pill(ax, c2, y, nprod, fill=brand_fill(brand), w=CELL + 0.04, fontsize=9.2)
         # ORDER BY: orden productos DESC, compactado arriba para que el cambio se vea.
         ys_o = stack_y(having_pairs[0][2] + PILL_H / 2, len(ORDER_BY_COUNTS))
         c3 = xs_ord + ws_ord / 2 - (pw2 + 0.05) / 2
         c4 = xs_ord + ws_ord / 2 + (pw2 + 0.05) / 2
-        for (brand, nprod), y in zip(ORDER_BY_COUNTS, ys_o):
-            pill(ax, c3, y, brand, fill=brand_fill(brand), w=pw2, fontsize=7.4)
-            pill(ax, c4, y, nprod, fill=brand_fill(brand), w=CELL + 0.04, fontsize=8.5)
+        if header_names:
+            pill(ax, c3, y_hdr, "brand", fill=WHITE, w=pw2, fontsize=7.4)
+            pill(ax, c4, y_hdr, "productos", fill=WHITE, w=PROD_HDR_W, fontsize=6.8)
+        for k, ((brand, nprod), y) in enumerate(zip(ORDER_BY_COUNTS, ys_o)):
+            kept = k < len(FETCH_COUNTS)
+            fill = brand_fill(brand) if kept else tint(brand_fill(brand))
+            pill(ax, c3, y, brand, fill=fill, w=pw2, fontsize=8.3)
+            pill(ax, c4, y, nprod, fill=fill, w=CELL + 0.04, fontsize=9.2)
         ys_f = None
         if fetch_spec:
             xs_f, ws_f = fetch_spec
             ys_f = stack_y(ys_o[0] + PILL_H / 2, len(FETCH_COUNTS))
             c5 = xs_f + ws_f / 2 - (pw2 + 0.05) / 2
             c6 = xs_f + ws_f / 2 + (pw2 + 0.05) / 2
+            if header_names:
+                pill(ax, c5, y_hdr, "brand", fill=WHITE, w=pw2, fontsize=7.4)
+                pill(ax, c6, y_hdr, "productos", fill=WHITE, w=PROD_HDR_W, fontsize=6.8)
             for (brand, nprod), y in zip(FETCH_COUNTS, ys_f):
-                pill(ax, c5, y, brand, fill=brand_fill(brand), w=pw2, fontsize=7.4)
-                pill(ax, c6, y, nprod, fill=brand_fill(brand), w=CELL + 0.04, fontsize=8.5)
+                pill(ax, c5, y, brand, fill=brand_fill(brand), w=pw2, fontsize=8.3)
+                pill(ax, c6, y, nprod, fill=brand_fill(brand), w=CELL + 0.04, fontsize=9.2)
         return ys, having_pairs, ys_o, ys_f
     return ys, None, None, None
 
@@ -663,17 +727,10 @@ def diagrama_orden_logico():
     fig, ax = new_canvas(width, height)
 
     # Texto explicativo, separado de la consulta.
-    ax.text(
-        0.25,
-        height - 0.12,
+    title_text(
+        ax, 0.25, height - 0.12,
         "Aunque se escribe primero  SELECT,  el motor evalúa las cláusulas en el orden de las columnas.",
-        ha="left",
-        va="top",
-        fontsize=9.2,
-        fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
-        zorder=5,
-        clip_on=False,
+        fontsize=11.7,
     )
     _, code_h, code_bot = code_block(ax, 0.25, height - 0.12 - top_text, QUERY_ORDEN)
     y_label = code_bot - 0.18
@@ -710,7 +767,7 @@ def diagrama_orden_logico():
     )
     header_box(ax, xs[3], y_head, col_ws[3], HEAD_H, "COUNT(*)", fontsize=9.0)
     header_box(ax, xs[4], y_head, col_ws[4], HEAD_H, "HAVING\n> 35", fontsize=10)
-    header_box(ax, xs[5], y_head, col_ws[5], HEAD_H, "SELECT", icons=[{"text": "", "fill": WHITE, "edge": NAVY}], fontsize=10)
+    header_box(ax, xs[5], y_head, col_ws[5], HEAD_H, "SELECT", fontsize=10)
     header_box(ax, xs[6], y_head, col_ws[6], HEAD_H, "ORDER BY", fontsize=10)
     header_box(ax, xs[7], y_head, col_ws[7], HEAD_H, "FETCH\nFIRST", fontsize=10)
 
@@ -721,6 +778,8 @@ def diagrama_orden_logico():
         y_data,
         show_select=True,
         select_xs=(xs[5], col_ws[5], xs[6], col_ws[6], xs[7], col_ws[7]),
+        header_names=True,
+        y_hdr=y_hdr,
     )
     caption(ax, xs[2] + col_ws[2] / 2, ys_g[-1] - PILL_H / 2 - 0.10, "una fila por marca\n(sin orden garantizado)")
     caption(ax, xs[4] + col_ws[4] / 2, ys_g[-1] - PILL_H / 2 - 0.10, "filtra grupos\nCOUNT(*) > 35")
@@ -730,7 +789,7 @@ def diagrama_orden_logico():
     if ys_f:
         caption(ax, xs[7] + col_ws[7] / 2, ys_f[-1] - PILL_H / 2 - 0.10, "5 filas")
 
-    return save(fig, "diagrama_orden_logico")
+    return save(fig, "diagrama_orden_logico", pad=0.10)
 
 
 # ===========================================================================
@@ -752,20 +811,13 @@ def diagrama_where_having():
     height = 0.20 + top_text + code_est_h + mid_gap + HEAD_H + 0.14 + body_h + bot
     fig, ax = new_canvas(width, height)
 
-    ax.text(
-        0.25,
-        height - 0.12,
+    title_text(
+        ax, 0.25, height - 0.12,
         "WHERE  filtra filas antes de agrupar.    HAVING  filtra grupos después de agregar.",
-        ha="left",
-        va="top",
-        fontsize=9.2,
-        fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
-        zorder=5,
-        clip_on=False,
+        fontsize=11.7,
     )
     _, code_h, code_bot = code_block(ax, 0.25, height - 0.12 - top_text, QUERY_HAVING)
-    y_label = code_bot - 0.18
+    y_label = code_bot - 0.46
     xs = []
     x = left_cols
     for i, w in enumerate(col_ws):
@@ -800,7 +852,8 @@ def diagrama_where_having():
     header_box(ax, xs[3], y_head, col_ws[3], HEAD_H, "COUNT(*)", fontsize=9.0)
     header_box(ax, xs[4], y_head, col_ws[4], HEAD_H, "HAVING\n> 35", fontsize=10)
     ys_g, _, _, _ = _draw_group_count_having(
-        ax, [xs[2], xs[3], xs[4]], [col_ws[2], col_ws[3], col_ws[4]], y_data
+        ax, [xs[2], xs[3], xs[4]], [col_ws[2], col_ws[3], col_ws[4]], y_data, mark_discarded=True,
+        header_names=True, y_hdr=y_hdr,
     )
     caption(ax, xs[2] + col_ws[2] / 2, ys_g[-1] - PILL_H / 2 - 0.10, "una fila por marca")
     caption(ax, xs[4] + col_ws[4] / 2, ys_g[-1] - PILL_H / 2 - 0.10, "filtra grupos\n(se descartan\nEstuario 35 y Cobalto 32)")
@@ -813,9 +866,9 @@ def diagrama_where_having():
 # ===========================================================================
 
 def diagrama_join_duplicacion():
-    two_w = 1.15
-    join_w = 1.25
-    agg_w = 1.35
+    two_w = 1.50
+    join_w = 1.60
+    agg_w = 1.55
     count_w = 0.95
     widths = [two_w, 1.30, join_w, agg_w, count_w]
     gaps = [0.50, 0.50, 0.40, 0.28]
@@ -830,17 +883,10 @@ def diagrama_join_duplicacion():
     height = 0.18 + top_text + code_est_h + mid_gap + HEAD_H + 0.14 + body_h + bot
     fig, ax = new_canvas(width, height)
 
-    ax.text(
-        left_m,
-        height - 0.12,
+    title_text(
+        ax, left_m, height - 0.12,
         "Una relación 1:N  repite la fila de la izquierda.  SUM(num_of_item)  queda inflada.",
-        ha="left",
-        va="top",
-        fontsize=9.0,
-        fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
-        zorder=5,
-        clip_on=False,
+        fontsize=11.5,
     )
     _, _, code_bot = code_block(ax, left_m, height - 0.12 - top_text, QUERY_JOIN)
 
@@ -857,20 +903,21 @@ def diagrama_join_duplicacion():
     y_hdr = y_head - 0.14 - PILL_H / 2
     y_data = y_hdr - PILL_H / 2 - PILL_GAP
 
-    header_box(ax, xs[0], y_head, widths[0], HEAD_H, "orders")
-    c1 = xs[0] + widths[0] / 2 - (CELL + GAP) / 2
-    c2 = xs[0] + widths[0] / 2 + (CELL + GAP) / 2
-    cell(ax, c1, y_hdr, "", fill=WHITE)
-    cell(ax, c2, y_hdr, "", fill=WHITE, edge=CRIMSON)
+    source_header(ax, xs[0], y_head, widths[0], HEAD_H, "orders")
+    hw = 0.66
+    c1 = xs[0] + widths[0] / 2 - (hw + GAP) / 2
+    c2 = xs[0] + widths[0] / 2 + (hw + GAP) / 2
+    pill(ax, c1, y_hdr, "order_id", fill=WHITE, w=hw, fontsize=6.8)
+    pill(ax, c2, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw, fontsize=6.2)
     ys_o = stack_y(y_data, 2, size=CELL, gap=GAP + CELL + 0.15)
     for (oid, n, g), y in zip(ORDERS_ROWS, ys_o):
         cell(ax, c1, y, oid, fill=ORDER_FILL[g])
         cell(ax, c2, y, n, fill=WHITE, edge=CRIMSON)
     caption(ax, xs[0] + widths[0] / 2, ys_o[-1] - CELL / 2 - 0.10, "order_id, num_of_item\nuna fila por orden")
 
-    header_box(ax, xs[1], y_head, widths[1], HEAD_H, "order_items", fontsize=9.0)
+    source_header(ax, xs[1], y_head, widths[1], HEAD_H, "order_items", fontsize=9.0)
     cxi = xs[1] + widths[1] / 2
-    cell(ax, cxi, y_hdr, "", fill=WHITE)
+    pill(ax, cxi, y_hdr, "order_id", fill=WHITE, w=hw, fontsize=6.8)
     ys_i = stack_y(y_data, 3, size=CELL, gap=GAP)
     for (oid, g), y in zip(ITEMS_ROWS, ys_i):
         cell(ax, cxi, y, oid, fill=ORDER_FILL[g])
@@ -879,8 +926,8 @@ def diagrama_join_duplicacion():
     header_box(ax, xs[2], y_head, widths[2], HEAD_H, "JOIN")
     cxj1 = xs[2] + widths[2] / 2 - (CELL + GAP) / 2
     cxj2 = xs[2] + widths[2] / 2 + (CELL + GAP) / 2
-    cell(ax, cxj1, y_hdr, "", fill=WHITE)
-    cell(ax, cxj2, y_hdr, "", fill=WHITE, edge=CRIMSON)
+    pill(ax, xs[2] + widths[2] / 2 - (hw + GAP) / 2, y_hdr, "order_id", fill=WHITE, w=hw, fontsize=6.8)
+    pill(ax, xs[2] + widths[2] / 2 + (hw + GAP) / 2, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw, fontsize=6.2)
     ys_j = stack_y(y_data, 3, size=CELL, gap=GAP)
     for (oid, n, g), y in zip(JOIN_ROWS, ys_j):
         cell(ax, cxj1, y, oid, fill=ORDER_FILL[g])
@@ -919,18 +966,28 @@ def diagrama_join_duplicacion():
     arrow(xs[0] + widths[0] + 0.03, ys_o[0], xs[1] - 0.04, ys_i[1])
     arrow(xs[0] + widths[0] + 0.03, ys_o[1], xs[1] - 0.04, ys_i[2])
 
-    header_box(ax, xs[3], y_head, widths[3], HEAD_H, "SUM(\nnum_of_item)", fontsize=8.6)
+    header_box(ax, xs[3], y_head, widths[3], HEAD_H, "SUM(num_of_item)", fontsize=8.4)
     cxs = xs[3] + widths[3] / 2
     y_top_all = ys_j[0] + CELL / 2 + 0.04
     y_bot_all = ys_j[-1] - CELL / 2 - 0.04
     tip_x, tip_y = curly_brace(ax, xs[2] + widths[2] + 0.02, y_bot_all, y_top_all, depth=0.18)
     mid_all = (ys_j[0] + ys_j[-1]) / 2
-    cell(ax, cxs, mid_all, "5", fill=WHITE, edge=CRIMSON, lw=1.8)
+    cell(ax, cxs, mid_all, "5", fill=PALE_RED, edge=CRIMSON, lw=1.8)
     ax.plot([tip_x, cxs - CELL / 2 - 0.01], [tip_y, mid_all], color=NAVY, lw=1.3, zorder=3, solid_capstyle="round")
     caption(ax, xs[3] + widths[3] / 2, ys_j[-1] - CELL / 2 - 0.10, "suma incorrecta\n(2+2+1 = 5)\nlo correcto es 3")
 
     header_box(ax, xs[4], y_head, widths[4], HEAD_H, "COUNT(*)", fontsize=9.5)
-    cell(ax, xs[4] + widths[4] / 2, mid_all, "3", fill=WHITE, edge=NAVY)
+    cxc = xs[4] + widths[4] / 2
+    cell(ax, cxc, mid_all, "3", fill=WHITE, edge=NAVY)
+    # guía tenue: COUNT(*) cuenta las filas que produjo el JOIN (por debajo de las leyendas).
+    y_cap = ys_j[-1] - CELL / 2 - 0.10
+    y_guide = y_cap - 0.86
+    x_from = xs[2] + widths[2] / 2
+    ax.plot([x_from, x_from, cxc, cxc], [y_cap - 0.66, y_guide, y_guide, mid_all - CELL / 2 - 0.08],
+            color=SOURCE_EDGE, lw=1.0, ls=(0, (3, 2.2)), zorder=1.2, solid_capstyle="round")
+    ax.annotate("", xy=(cxc, mid_all - CELL / 2 - 0.02), xytext=(cxc, mid_all - CELL / 2 - 0.10),
+                arrowprops=dict(arrowstyle="-|>", color=SOURCE_EDGE, lw=1.0, mutation_scale=8), zorder=1.3)
+
     caption(ax, xs[4] + widths[4] / 2, ys_j[-1] - CELL / 2 - 0.10, "cuenta las filas\ndel JOIN\n(3 artículos)")
 
     return save(fig, "diagrama_join_duplicacion")
@@ -944,7 +1001,7 @@ def diagrama_ventana_group_by():
     two_w = 1.45
     gb_w = 1.20
     count_w = 0.85
-    win_w = 2.15
+    win_w = 2.45
     widths = [two_w, gb_w, count_w, win_w]
     gaps = [0.48, 0.38, 0.55]
     left_m, right_m = 0.25, 0.25
@@ -953,22 +1010,15 @@ def diagrama_ventana_group_by():
     top_text = 0.42
     code_est_h = 0.12 * 2 + 6 * 0.205
     mid_gap = 0.28
-    bot = 0.85
-    width = max(left_m + cols_w + right_m, 11.2)
+    bot = 0.50
+    width = left_m + cols_w + right_m
     height = 0.18 + top_text + code_est_h + mid_gap + HEAD_H + 0.14 + body_h + bot
     fig, ax = new_canvas(width, height)
 
-    ax.text(
-        left_m,
-        height - 0.12,
+    title_text(
+        ax, left_m, height - 0.12,
         "GROUP BY  colapsa las filas a una por grupo.    La función de ventana conserva cada fila y añade una columna.",
-        ha="left",
-        va="top",
-        fontsize=8.8,
-        fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
-        zorder=5,
-        clip_on=False,
+        fontsize=11.3,
     )
     # Dos bloques de consulta, uno por camino, alineados con sus columnas.
     xs = []
@@ -978,8 +1028,16 @@ def diagrama_ventana_group_by():
         x += w + (gaps[i] if i < len(gaps) else 0)
 
     y_code = height - 0.12 - top_text
-    w_g, h_g, _ = code_block(ax, left_m, y_code, QUERY_GROUP, fontsize=7.8, line_h=0.190, pad_x=0.14, pad_y=0.10)
-    w_w, h_w, _ = code_block(ax, left_m + w_g + 0.22, y_code, QUERY_WINDOW, fontsize=7.8, line_h=0.190, pad_x=0.14, pad_y=0.10)
+    # Cada consulta va centrada sobre su propio camino.
+    def code_w(lines, fontsize=7.8, pad_x=0.14):
+        return pad_x * 2 + max(len(line) for line in lines) * 0.0122 * fontsize + 0.06
+
+    w_g, w_w = code_w(QUERY_GROUP), code_w(QUERY_WINDOW)
+    # La consulta de GROUP BY queda sobre el camino de GROUP BY; la de ventana, sobre su columna.
+    x_code_g = xs[1]
+    x_code_w = max(xs[3], x_code_g + w_g + 0.25)
+    _, h_g, _ = code_block(ax, x_code_g, y_code, QUERY_GROUP, fontsize=7.8, line_h=0.190, pad_x=0.14, pad_y=0.10)
+    _, h_w, _ = code_block(ax, x_code_w, y_code, QUERY_WINDOW, fontsize=7.8, line_h=0.190, pad_x=0.14, pad_y=0.10)
     code_h = max(h_g, h_w)
     y_head = y_code - code_h - mid_gap - HEAD_H
     y_hdr = y_head - 0.14 - PILL_H / 2
@@ -990,8 +1048,8 @@ def diagrama_ventana_group_by():
     pw = 0.72
     c1 = xs[0] + widths[0] / 2 - (pw + 0.05) / 2
     c2 = xs[0] + widths[0] / 2 + (pw + 0.05) / 2
-    pill(ax, c1, y_hdr, "", fill=WHITE, w=pw)
-    pill(ax, c2, y_hdr, "", fill=WHITE, edge=CRIMSON, w=pw)
+    pill(ax, c1, y_hdr, "category", fill=WHITE, w=pw, fontsize=7.2)
+    pill(ax, c2, y_hdr, "retail_price", fill=WHITE, edge=CRIMSON, w=pw, fontsize=6.8)
     ys = stack_y(y_data, len(WINDOW_ROWS))
     for (cat, price, _), y in zip(WINDOW_ROWS, ys):
         pill(ax, c1, y, cat, fill=CAT_FILL[cat], w=pw, fontsize=8.0)
@@ -1015,9 +1073,10 @@ def diagrama_ventana_group_by():
         pill(ax, cxg, y, f"{price:.2f}", fill=GREEN, edge=CRIMSON, w=0.70, fontsize=8.0)
     for price, y in zip((10.64, 17.80), ys_b):
         pill(ax, cxg, y, f"{price:.2f}", fill=BLUE, edge=CRIMSON, w=0.70, fontsize=8.0)
+    pill(ax, cxg, y_hdr, "retail_price", fill=WHITE, edge=CRIMSON, w=0.78, fontsize=6.8)
     for ys_g in (ys_a, ys_b):
-        y_top_edge = ys_g[0] + PILL_H / 2 + 0.03
-        y_bot_edge = ys_g[-1] - PILL_H / 2 - 0.03
+        y_top_edge = ys_g[0] + PILL_H / 2 - 0.015
+        y_bot_edge = ys_g[-1] - PILL_H / 2 + 0.015
         dashed_box(ax, cxg - 0.70 / 2 - 0.10, y_bot_edge, 0.70 + 0.20, y_top_edge - y_bot_edge)
 
     header_box(ax, xs[2], y_head, widths[2], HEAD_H, "COUNT(*)", fontsize=9.5)
@@ -1032,20 +1091,26 @@ def diagrama_ventana_group_by():
     caption(ax, (xs[1] + xs[2] + widths[2]) / 2, ys[-1] - PILL_H / 2 - 0.10, "colapsa a una fila\npor grupo")
 
     header_box(ax, xs[3], y_head, widths[3], HEAD_H, "función de ventana", fontsize=9.5)
-    span = 3 * 0.62 + 2 * 0.06
-    c0 = xs[3] + widths[3] / 2 - span / 2 + 0.62 / 2
-    c1w = c0 + 0.62 + 0.06
-    c2w = c1w + 0.62 + 0.06
-    pill(ax, c0, y_hdr, "", fill=WHITE, w=0.62)
-    pill(ax, c1w, y_hdr, "", fill=WHITE, edge=CRIMSON, w=0.62)
-    pill(ax, c2w, y_hdr, "", fill=WHITE, w=0.50)
+    wc = (0.66, 0.80, 0.66)
+    span = sum(wc) + 2 * 0.06
+    c0 = xs[3] + widths[3] / 2 - span / 2 + wc[0] / 2
+    c1w = c0 + wc[0] / 2 + 0.06 + wc[1] / 2
+    c2w = c1w + wc[1] / 2 + 0.06 + wc[2] / 2
+    pill(ax, c0, y_hdr, "category", fill=WHITE, w=wc[0], fontsize=7.2)
+    pill(ax, c1w, y_hdr, "retail_price", fill=WHITE, edge=CRIMSON, w=wc[1], fontsize=7.0)
+    pill(ax, c2w, y_hdr, "productos", fill=WHITE, w=wc[2], fontsize=7.0)
     for (cat, price, n), y in zip(WINDOW_ROWS, ys):
-        pill(ax, c0, y, cat, fill=CAT_FILL[cat], w=0.62, fontsize=8.0)
-        pill(ax, c1w, y, f"{price:.2f}", fill=WHITE, edge=CRIMSON, w=0.62, fontsize=8.0)
-        pill(ax, c2w, y, n, fill=CAT_FILL[cat], w=0.50, fontsize=8.5)
+        pill(ax, c0, y, cat, fill=CAT_FILL[cat], w=wc[0], fontsize=8.0)
+        pill(ax, c1w, y, f"{price:.2f}", fill=WHITE, edge=CRIMSON, w=wc[1], fontsize=8.0)
+        pill(ax, c2w, y, n, fill=CAT_FILL[cat], w=wc[2], fontsize=8.5)
     caption(ax, xs[3] + widths[3] / 2, ys[-1] - PILL_H / 2 - 0.10, "conserva cada fila\ny añade la cuenta")
 
-    return save(fig, "diagrama_ventana_group_by")
+    # Divisor vertical: separa el camino de GROUP BY del de la función de ventana.
+    x_div = (xs[2] + widths[2] + xs[3]) / 2
+    ax.plot([x_div, x_div], [y_head + HEAD_H + 0.02, ys[-1] - PILL_H / 2 - 0.62],
+            color=FAINT, lw=1.1, ls=(0, (4, 3)), zorder=1.0, solid_capstyle="round")
+
+    return save(fig, "diagrama_ventana_group_by", pad=0.10)
 
 
 # ===========================================================================
@@ -1053,43 +1118,36 @@ def diagrama_ventana_group_by():
 # ===========================================================================
 
 def diagrama_algebra_relacional():
-    two_w = 1.35
-    three_w = 1.85
+    two_w = 1.62
+    three_w = 2.05
     widths = [two_w, two_w, three_w, three_w, two_w]
     gaps = [0.28, 0.42, 0.32, 0.32]
     left_m, right_m = 0.25, 0.25
-    body_h = 6 * PILL_H + 5 * PILL_GAP + 0.15
+    body_h = 4 * PILL_H + 3 * PILL_GAP + 0.15
     cols_w = sum(widths) + sum(gaps)
     top_text = 0.42
     code_est_h = 0.12 * 2 + 5 * 0.205 + 0.42
     mid_gap = 0.70
-    bot = 0.90
+    bot = 0.55
     width = left_m + cols_w + right_m
     height = 0.18 + top_text + code_est_h + mid_gap + HEAD_H + 0.14 + body_h + bot
     fig, ax = new_canvas(width, height)
 
-    ax.text(
-        left_m,
-        height - 0.12,
+    title_text(
+        ax, left_m, height - 0.12,
         "Las operaciones se componen:  combinación,  después selección,  después proyección.",
-        ha="left",
-        va="top",
-        fontsize=9.0,
-        fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
-        zorder=5,
-        clip_on=False,
+        fontsize=11.5,
     )
     _, _, code_bot = code_block(ax, left_m, height - 0.12 - top_text, QUERY_ALGEBRA)
     ax.text(
         left_m,
-        code_bot - 0.07,
+        code_bot - 0.16,
         NOTE_ALGEBRA,
         ha="left",
         va="top",
         fontsize=8.0,
         fontproperties=FONT_REGULAR,
-        color=NAVY_DARK,
+        color=NOTE_GREY,
         zorder=5,
         clip_on=False,
     )
@@ -1106,12 +1164,13 @@ def diagrama_algebra_relacional():
     y_hdr = y_head - 0.14 - PILL_H / 2
     y_data = y_hdr - PILL_H / 2 - PILL_GAP
 
-    def two_col(x0, w, rows, left_vals, right_vals, fills, y_start, right_edge=CRIMSON, ellipsis=True):
-        pw = min((w - 0.10) / 2 - 0.03, 0.72)
+    def two_col(x0, w, rows, left_vals, right_vals, fills, y_start, right_edge=CRIMSON, ellipsis=True,
+                names=("id", "traffic_source")):
+        pw = min((w - 0.10) / 2 - 0.03, 0.80)
         c1 = x0 + w / 2 - (pw + 0.05) / 2
         c2 = x0 + w / 2 + (pw + 0.05) / 2
-        pill(ax, c1, y_hdr, "", fill=WHITE, w=pw)
-        pill(ax, c2, y_hdr, "", fill=WHITE, edge=right_edge, w=pw)
+        pill(ax, c1, y_hdr, names[0], fill=WHITE, w=pw, fontsize=7.2)
+        pill(ax, c2, y_hdr, names[1], fill=WHITE, edge=right_edge, w=pw, fontsize=6.8 if len(names[1]) > 8 else 7.0)
         n = len(rows) + (1 if ellipsis else 0)
         ys = stack_y(y_start, n)
         data_ys = ys[:-1] if ellipsis else ys
@@ -1124,29 +1183,30 @@ def diagrama_algebra_relacional():
         return ys, c1, c2, pw
 
     def three_col(x0, w, triples, y_start, ellipsis=True):
-        pw = 0.58
-        span = 3 * pw + 2 * 0.05
-        c0 = x0 + w / 2 - span / 2 + pw / 2
-        c1 = c0 + pw + 0.05
-        c2 = c1 + pw + 0.05
-        pill(ax, c0, y_hdr, "", fill=WHITE, w=pw)
-        pill(ax, c1, y_hdr, "", fill=WHITE, w=pw)
-        pill(ax, c2, y_hdr, "", fill=WHITE, edge=CRIMSON, w=pw)
+        wc = (0.46, 0.84, 0.58)  # id | traffic_source | order_id
+        span = sum(wc) + 2 * 0.05
+        c0 = x0 + w / 2 - span / 2 + wc[0] / 2
+        c1 = c0 + wc[0] / 2 + 0.05 + wc[1] / 2
+        c2 = c1 + wc[1] / 2 + 0.05 + wc[2] / 2
+        # Borde fijo por tabla de origen: users en carmín, orders en azul (como en orders.order_id).
+        pill(ax, c0, y_hdr, "id", fill=WHITE, w=wc[0], fontsize=7.2)
+        pill(ax, c1, y_hdr, "traffic_source", fill=WHITE, edge=CRIMSON, w=wc[1], fontsize=6.6)
+        pill(ax, c2, y_hdr, "order_id", fill=WHITE, edge=NAVY, w=wc[2], fontsize=6.8)
         n = len(triples) + (1 if ellipsis else 0)
         ys = stack_y(y_start, n)
         data_ys = ys[:-1] if ellipsis else ys
         for (a, src, b, g), y in zip(triples, data_ys):
             fill = SRC_FILL[g]
-            pill(ax, c0, y, a, fill=fill, w=pw, fontsize=8.0)
-            pill(ax, c1, y, src, fill=fill, w=pw, fontsize=7.6)
-            pill(ax, c2, y, b, fill=WHITE, edge=CRIMSON, w=pw, fontsize=8.0)
+            pill(ax, c0, y, a, fill=fill, w=wc[0], fontsize=8.0)
+            pill(ax, c1, y, src, fill=fill, edge=CRIMSON, w=wc[1], fontsize=7.6)
+            pill(ax, c2, y, b, fill=WHITE, edge=NAVY, w=wc[2], fontsize=8.0)
         if ellipsis:
-            pill(ax, c0, ys[-1], "…", fill=WHITE, w=pw, fontsize=11)
-            pill(ax, c1, ys[-1], "…", fill=WHITE, w=pw, fontsize=11)
-            pill(ax, c2, ys[-1], "…", fill=WHITE, edge=CRIMSON, w=pw, fontsize=11)
+            pill(ax, c0, ys[-1], "…", fill=WHITE, w=wc[0], fontsize=11)
+            pill(ax, c1, ys[-1], "…", fill=WHITE, edge=CRIMSON, w=wc[1], fontsize=11)
+            pill(ax, c2, ys[-1], "…", fill=WHITE, edge=NAVY, w=wc[2], fontsize=11)
         return ys
 
-    header_box(ax, xs[0], y_head, widths[0], HEAD_H, "users", fontsize=10)
+    source_header(ax, xs[0], y_head, widths[0], HEAD_H, "users", fontsize=10)
     ys_u, *_ = two_col(
         xs[0],
         widths[0],
@@ -1158,7 +1218,7 @@ def diagrama_algebra_relacional():
     )
     caption(ax, xs[0] + widths[0] / 2, ys_u[-1] - PILL_H / 2 - 0.10, "id, traffic_source\nalgunas filas")
 
-    header_box(ax, xs[1], y_head, widths[1], HEAD_H, "orders", fontsize=10)
+    source_header(ax, xs[1], y_head, widths[1], HEAD_H, "orders", fontsize=10)
     ys_o, *_ = two_col(
         xs[1],
         widths[1],
@@ -1167,6 +1227,7 @@ def diagrama_algebra_relacional():
         [r[1] for r in ORDERS_ALG],
         [SRC_FILL[r[2]] for r in ORDERS_ALG],
         y_data,
+        names=("order_id", "user_id"),
     )
     caption(ax, xs[1] + widths[1] / 2, ys_o[-1] - PILL_H / 2 - 0.10, "order_id, user_id\nalgunas filas")
 
@@ -1191,7 +1252,133 @@ def diagrama_algebra_relacional():
     )
     caption(ax, xs[4] + widths[4] / 2, ys_p[-1] - PILL_H / 2 - 0.10, "id, traffic_source\nalgunas filas")
 
-    return save(fig, "diagrama_algebra_relacional")
+    return save(fig, "diagrama_algebra_relacional", pad=0.10)
+
+
+# ===========================================================================
+# 6. Diagramas de Venn de los tipos de JOIN
+# ===========================================================================
+# Cada círculo es una tabla. Lo sombreado indica las filas que aparecen en el
+# resultado; la intersección son las filas con coincidencia según ON.
+# «NULL» marca que las columnas de la otra tabla quedan vacías.
+
+VENN_R = 0.78
+VENN_D = 0.46  # distancia del centro de cada círculo al centro del par
+VENN_OFF = "#F1F3F5"  # región que no aparece en el resultado
+VENN_ON = "#8FBF73"  # región que aparece en el resultado
+
+
+def _venn_regions(ax, cx, cy, mode):
+    """Dibuja el par de círculos con las regiones sombreadas según mode."""
+    r, d = VENN_R, VENN_D
+    left = Circle((cx - d, cy), r, facecolor="none", edgecolor="none")
+    right = Circle((cx + d, cy), r, facecolor="none", edgecolor="none")
+    ax.add_patch(left)
+    ax.add_patch(right)
+    # fondos (región fuera del resultado)
+    for c in ((cx - d, cy), (cx + d, cy)):
+        ax.add_patch(Circle(c, r, facecolor=VENN_OFF, edgecolor="none", zorder=2))
+    shade = dict(facecolor=VENN_ON, edgecolor="none", zorder=2.5)
+    if mode in ("left", "left_null", "full"):
+        ax.add_patch(Circle((cx - d, cy), r, **shade))
+    if mode in ("right", "full"):
+        ax.add_patch(Circle((cx + d, cy), r, **shade))
+    if mode in ("inner", "right"):
+        patch = Circle((cx + d, cy), r, **shade) if mode == "inner" else None
+        if mode == "inner":
+            patch.set_clip_path(left)
+            ax.add_patch(patch)
+    if mode == "left_null":
+        # Sólo la parte izquierda sin coincidencia: se vuelve a tapar la intersección.
+        inter = Circle((cx + d, cy), r, facecolor=VENN_OFF, edgecolor="none", zorder=2.6)
+        inter.set_clip_path(left)
+        ax.add_patch(inter)
+    if mode == "right_null":
+        only = Circle((cx + d, cy), r, **shade)
+        only.set_clip_path(left)  # placeholder, replaced below
+        only.remove()
+    for c in ((cx - d, cy), (cx + d, cy)):
+        ax.add_patch(Circle(c, r, facecolor="none", edgecolor=NAVY, lw=1.5, zorder=3))
+
+
+def diagrama_join_venn():
+    panels = [
+        ("INNER JOIN", "inner", "Sólo las filas con\ncoincidencia en ambas tablas."),
+        ("LEFT JOIN", "left", "Todas las filas de la izquierda;\nsin coincidencia, la derecha es NULL."),
+        ("LEFT JOIN … IS NULL", "left_null", "Sólo las filas de la izquierda\nsin coincidencia: «lo que falta»."),
+        ("RIGHT JOIN", "right", "Todas las filas de la derecha;\nsin coincidencia, la izquierda es NULL."),
+        ("FULL OUTER JOIN", "full", "Todas las filas de ambas tablas;\nsin coincidencia, el otro lado es NULL."),
+    ]
+    pw, ph = 3.45, 3.25
+    cols, rows = 3, 2
+    left_m = 0.15
+    width = left_m * 2 + cols * pw
+    top = 0.62
+    legend_h = 0.30
+    height = top + rows * ph + legend_h
+    fig, ax = new_canvas(width, height)
+    title_text(ax, left_m + 0.05, height - 0.08,
+               "Cada círculo es una tabla.  Lo sombreado indica las filas que aparecen en el resultado.",
+               fontsize=12.0)
+
+    r, d = VENN_R, VENN_D
+
+    def panel(i, title, mode, text):
+        col, row = i % cols, i // cols
+        x0 = left_m + col * pw
+        y_top = height - top - row * ph
+        cx = x0 + pw / 2
+        cy = y_top - 0.92 - r
+        rounded(ax, x0 + 0.07, y_top - ph + 0.08, pw - 0.14, ph - 0.14, WHITE, "#D5DCE3", lw=1.0, radius=0.14, zorder=1)
+        ax.text(cx, y_top - 0.14, title, ha="center", va="top", fontsize=11.5,
+                fontproperties=FONT_MONO_BOLD, color=NAVY_DARK, zorder=5, clip_on=False)
+        _venn_regions(ax, cx, cy + 0.08, mode)
+        cy2 = cy + 0.08
+        tag = dict(ha="center", va="center", fontsize=7.8, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=6, clip_on=False)
+        for tx, label in ((cx - d - r * 0.45, "izquierda"), (cx + d + r * 0.45, "derecha")):
+            t = ax.text(tx, cy2 + r + 0.21, label, **tag)
+            bb = t.get_window_extent(fig.canvas.get_renderer()).transformed(ax.transData.inverted())
+            rounded(ax, bb.x0 - 0.07, bb.y0 - 0.04, bb.width + 0.14, bb.height + 0.08, WHITE, SOURCE_EDGE, lw=0.9,
+                    radius=0.07, zorder=5.5)
+        # etiquetas NULL en las partes sin coincidencia que sí aparecen
+        nul = dict(ha="center", va="center", fontsize=7.6, fontproperties=FONT_MONO_BOLD, color=CRIMSON, zorder=6, clip_on=False)
+        if mode in ("left", "full"):
+            ax.text(cx - d - r * 0.50, cy2, "NULL", **nul)
+        if mode == "left_null":
+            ax.text(cx - d - r * 0.50, cy2, "NULL", **nul)
+        if mode in ("right", "full"):
+            ax.text(cx + d + r * 0.50, cy2, "NULL", **nul)
+        if mode == "inner":
+            ax.text(cx, cy2, "ON", ha="center", va="center", fontsize=7.6, fontproperties=FONT_MONO_BOLD,
+                    color=TEXT, zorder=6, clip_on=False)
+        ax.text(cx, y_top - ph + 0.20, text, ha="center", va="bottom", fontsize=8.6,
+                fontproperties=FONT_REGULAR, color=TEXT, zorder=5, clip_on=False, linespacing=1.2)
+
+    for i, (t, m, txt) in enumerate(panels):
+        panel(i, t, m, txt)
+
+    # Sexto panel: leyenda y puente con el diagrama de duplicación.
+    col, row = 2, 1
+    x0 = left_m + col * pw
+    y_top = height - top - row * ph
+    rounded(ax, x0 + 0.07, y_top - ph + 0.08, pw - 0.14, ph - 0.14, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.14, zorder=1)
+    lx = x0 + 0.28
+    ly = y_top - 0.40
+    ax.add_patch(FancyBboxPatch((lx, ly - 0.11), 0.34, 0.22, boxstyle="round,pad=0,rounding_size=0.05",
+                                facecolor=VENN_ON, edgecolor=NAVY, lw=0.9, zorder=3))
+    ax.text(lx + 0.46, ly, "aparece en el resultado", ha="left", va="center", fontsize=8.6, fontproperties=FONT_REGULAR, zorder=5)
+    ly -= 0.36
+    ax.add_patch(FancyBboxPatch((lx, ly - 0.11), 0.34, 0.22, boxstyle="round,pad=0,rounding_size=0.05",
+                                facecolor=VENN_OFF, edgecolor=NAVY, lw=0.9, zorder=3))
+    ax.text(lx + 0.46, ly, "no aparece en el resultado", ha="left", va="center", fontsize=8.6, fontproperties=FONT_REGULAR, zorder=5)
+    ly -= 0.36
+    ax.text(lx, ly, "NULL", ha="left", va="center", fontsize=8.0, fontproperties=FONT_MONO_BOLD, color=CRIMSON, zorder=5)
+    ax.text(lx + 0.46, ly, "columnas de la otra tabla vacías", ha="left", va="center", fontsize=8.6, fontproperties=FONT_REGULAR, zorder=5)
+    ly -= 0.42
+    ax.plot([lx, x0 + pw - 0.28], [ly + 0.12, ly + 0.12], color="#D5DCE3", lw=1.0, zorder=3)
+    ax.text(lx, ly - 0.02, "izquierda = tabla del FROM\nderecha = tabla después de JOIN\n\nEl diagrama de Venn muestra qué\nfilas se conservan. Cuántas veces se\nrepite una fila (1:N) se ve en el\ndiagrama de duplicación de filas.",
+            ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=NAVY_DARK, zorder=5, linespacing=1.2)
+    return save(fig, "diagrama_join_venn", pad=0.10)
 
 
 # ===========================================================================
@@ -1205,6 +1392,7 @@ def main() -> None:
         diagrama_join_duplicacion,
         diagrama_ventana_group_by,
         diagrama_algebra_relacional,
+        diagrama_join_venn,
     ]
     written: list[Path] = []
     for fn in generators:
