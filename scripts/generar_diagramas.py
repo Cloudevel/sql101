@@ -1394,6 +1394,1107 @@ def diagrama_join_venn():
     return save(fig, "diagrama_join_venn", pad=0.10)
 
 
+
+
+# ===========================================================================
+# 7. Mapa de tablas y relaciones PK/FK de TheLook eCommerce
+# ===========================================================================
+
+def diagrama_esquema_thelook() -> list[Path]:
+    W, H = 13.4, 6.2
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "Esquema relacional de TheLook eCommerce: claves primarias (PK) y foráneas (FK).",
+               fontsize=12.0)
+
+    def entity_card(x, y_top, w, name, subtitle, cols, hdr_fill=SOURCE_FILL, hdr_edge=SOURCE_EDGE):
+        """Tarjeta de tabla con encabezado y filas de columnas (badge PK/FK opcional)."""
+        hdr_h = 0.56
+        row_h = 0.30
+        pad_b = 0.10
+        total_h = hdr_h + len(cols) * row_h + pad_b
+        y_bot = y_top - total_h
+        # Cuerpo
+        rounded(ax, x, y_bot, w, total_h, WHITE, hdr_edge, lw=1.35, radius=0.12, zorder=2)
+        # Encabezado
+        rounded(ax, x, y_top - hdr_h, w, hdr_h, hdr_fill, hdr_edge, lw=1.45, radius=0.12, zorder=3)
+        ax.text(x + w / 2, y_top - 0.20, name, ha="center", va="center",
+                fontsize=10.2, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+        ax.text(x + w / 2, y_top - 0.43, subtitle, ha="center", va="center",
+                fontsize=7.8, fontproperties=FONT_REGULAR, color=NOTE_GREY, zorder=4)
+        # Columnas
+        cy = y_top - hdr_h - row_h / 2 - 0.03
+        anchors = {}
+        for badge, col_txt in cols:
+            anchors[col_txt] = cy
+            if badge == "PK":
+                rounded(ax, x + 0.10, cy - 0.10, 0.36, 0.20, BLUE, NAVY, lw=0.9, radius=0.05, zorder=4)
+                ax.text(x + 0.28, cy, "PK", ha="center", va="center",
+                        fontsize=6.8, fontproperties=FONT_BOLD, color=TEXT, zorder=5)
+                tx = x + 0.54
+            elif badge == "FK":
+                rounded(ax, x + 0.10, cy - 0.10, 0.36, 0.20, PALE_RED, CRIMSON, lw=0.9, radius=0.05, zorder=4)
+                ax.text(x + 0.28, cy, "FK", ha="center", va="center",
+                        fontsize=6.8, fontproperties=FONT_BOLD, color=CRIMSON, zorder=5)
+                tx = x + 0.54
+            else:
+                tx = x + 0.16
+            ax.text(tx, cy, col_txt, ha="left", va="center",
+                    fontsize=8.2, fontproperties=FONT_MONO if badge else FONT_REGULAR,
+                    color=TEXT if badge else NOTE_GREY, zorder=4)
+            cy -= row_h
+        return dict(x=x, y_top=y_top, y_bot=y_bot, w=w, h=total_h, anchors=anchors)
+
+    # Fila superior: users -> orders -> order_items
+    top_y = 5.00
+    c_users = entity_card(
+        0.30, top_y, 2.75, "users", "Clientes",
+        [("PK", "id"), (None, "first_name, last_name"), (None, "country, state"), (None, "age, traffic_source")],
+        hdr_fill="#F5C6AA", hdr_edge=NAVY,
+    )
+    c_orders = entity_card(
+        4.35, top_y, 2.85, "orders", "Órdenes de compra",
+        [("PK", "order_id"), ("FK", "user_id"), (None, "status, created_at"), (None, "num_of_item")],
+        hdr_fill=BLUE, hdr_edge=NAVY,
+    )
+    c_items = entity_card(
+        8.60, top_y, 4.45, "order_items", "Artículos de cada orden (hechos)",
+        [("PK", "id"), ("FK", "order_id"), ("FK", "product_id"), ("FK", "user_id"), (None, "sale_price, status, created_at")],
+        hdr_fill=GREEN, hdr_edge=NAVY,
+    )
+
+    # Fila inferior: products <- distribution_centers
+    bot_y = 2.18
+    c_prods = entity_card(
+        4.35, bot_y, 3.65, "products", "Catálogo de productos",
+        [("PK", "id"), (None, "name, brand, category"), (None, "department, retail_price"), ("FK", "distribution_center_id")],
+        hdr_fill=YELLOW, hdr_edge=NAVY,
+    )
+    c_dc = entity_card(
+        9.45, bot_y, 3.60, "distribution_centers", "Centros de distribución",
+        [("PK", "id"), (None, "name")],
+        hdr_fill=SOURCE_FILL, hdr_edge=SOURCE_EDGE,
+    )
+
+    def rel_arrow(p0, p1, lbl_start="1", lbl_end="N", color=NAVY, ls="-", rad=0.0):
+        arr = FancyArrowPatch(
+            p0, p1,
+            arrowstyle="-|>", mutation_scale=11,
+            connectionstyle=f"arc3,rad={rad}",
+            color=color, lw=1.5, linestyle=ls, zorder=5, clip_on=False,
+        )
+        ax.add_patch(arr)
+
+    # 1) users.id (1) -> orders.user_id (N)
+    y_u = c_users["anchors"]["id"]
+    y_o_fk = c_orders["anchors"]["user_id"]
+    ax.plot([c_users["x"] + c_users["w"], 3.65, 3.65], [y_u, y_u, y_o_fk], color=NAVY, lw=1.5, zorder=4)
+    rel_arrow((3.65, y_o_fk), (c_orders["x"], y_o_fk))
+    ax.text(c_users["x"] + c_users["w"] + 0.14, y_u + 0.10, "1", fontsize=8.5, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    ax.text(c_orders["x"] - 0.22, y_o_fk + 0.10, "N", fontsize=8.5, fontproperties=FONT_BOLD, color=CRIMSON)
+
+    # 2) orders.order_id (1) -> order_items.order_id (N)
+    y_o_pk = c_orders["anchors"]["order_id"]
+    y_i_o = c_items["anchors"]["order_id"]
+    ax.plot([c_orders["x"] + c_orders["w"], 7.90, 7.90], [y_o_pk, y_o_pk, y_i_o], color=NAVY, lw=1.5, zorder=4)
+    rel_arrow((7.90, y_i_o), (c_items["x"], y_i_o))
+    ax.text(c_orders["x"] + c_orders["w"] + 0.14, y_o_pk + 0.10, "1", fontsize=8.5, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    ax.text(c_items["x"] - 0.22, y_i_o + 0.10, "N", fontsize=8.5, fontproperties=FONT_BOLD, color=CRIMSON)
+
+    # 3) users.id (1) -> order_items.user_id (N) por el canal superior (sin tocar orders)
+    top_ch = 5.42
+    ux = c_users["x"] + c_users["w"] * 0.50
+    ix = c_items["x"] + c_items["w"] * 0.35
+    ax.plot([ux, ux, ix], [c_users["y_top"], top_ch, top_ch], color=SOURCE_EDGE, lw=1.35, ls=(0, (4, 2.5)), zorder=4)
+    rel_arrow((ix, top_ch), (ix, c_items["y_top"]), color=SOURCE_EDGE, ls=(0, (4, 2.5)))
+    ax.text(ux + 0.12, c_users["y_top"] + 0.12, "1", fontsize=8.2, fontproperties=FONT_BOLD, color=NOTE_GREY)
+    ax.text(ix + 0.12, c_items["y_top"] + 0.12, "N", fontsize=8.2, fontproperties=FONT_BOLD, color=CRIMSON)
+    ax.text((ux + ix) / 2, top_ch + 0.08, "users.id → order_items.user_id (atajo directo)",
+            ha="center", va="bottom", fontsize=7.8, fontproperties=FONT_REGULAR, color=NOTE_GREY)
+
+    # 4) products.id (1) -> order_items.product_id (N)
+    y_p_pk = c_prods["anchors"]["id"]
+    y_i_p = c_items["anchors"]["product_id"]
+    mid_x = 8.28
+    ax.plot([c_prods["x"] + c_prods["w"], mid_x, mid_x], [y_p_pk, y_p_pk, y_i_p], color=NAVY, lw=1.5, zorder=4)
+    rel_arrow((mid_x, y_i_p), (c_items["x"], y_i_p))
+    ax.text(c_prods["x"] + c_prods["w"] + 0.10, y_p_pk + 0.10, "1", fontsize=8.5, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    ax.text(c_items["x"] - 0.22, y_i_p + 0.10, "N", fontsize=8.5, fontproperties=FONT_BOLD, color=CRIMSON)
+
+    # 5) distribution_centers.id (1) -> products.distribution_center_id (N)
+    y_dc_pk = c_dc["anchors"]["id"]
+    y_p_fk = c_prods["anchors"]["distribution_center_id"]
+    mid_x2 = 8.75
+    ax.plot([c_dc["x"], mid_x2, mid_x2], [y_dc_pk, y_dc_pk, y_p_fk], color=NAVY, lw=1.5, zorder=4)
+    rel_arrow((mid_x2, y_p_fk), (c_prods["x"] + c_prods["w"], y_p_fk))
+    ax.text(c_dc["x"] - 0.24, y_dc_pk + 0.10, "1", fontsize=8.5, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    ax.text(c_prods["x"] + c_prods["w"] + 0.10, y_p_fk + 0.10, "N", fontsize=8.5, fontproperties=FONT_BOLD, color=CRIMSON)
+
+    # Leyenda inferior izquierda
+    lx, ly, lw_b, lh_b = 0.30, 0.32, 3.60, 1.85
+    rounded(ax, lx, ly, lw_b, lh_b, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.12, zorder=1.5)
+    ax.text(lx + 0.18, ly + lh_b - 0.24, "Cómo leer el esquema", ha="left", va="center",
+            fontsize=9.0, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=4)
+    # PK
+    rounded(ax, lx + 0.18, ly + lh_b - 0.66, 0.38, 0.22, BLUE, NAVY, lw=0.9, radius=0.05, zorder=4)
+    ax.text(lx + 0.37, ly + lh_b - 0.55, "PK", ha="center", va="center", fontsize=7.0, fontproperties=FONT_BOLD, zorder=5)
+    ax.text(lx + 0.68, ly + lh_b - 0.55, "Clave primaria (única por fila)", ha="left", va="center", fontsize=8.1, fontproperties=FONT_REGULAR, zorder=5)
+    # FK
+    rounded(ax, lx + 0.18, ly + lh_b - 1.04, 0.38, 0.22, PALE_RED, CRIMSON, lw=0.9, radius=0.05, zorder=4)
+    ax.text(lx + 0.37, ly + lh_b - 0.93, "FK", ha="center", va="center", fontsize=7.0, fontproperties=FONT_BOLD, color=CRIMSON, zorder=5)
+    ax.text(lx + 0.68, ly + lh_b - 0.93, "Clave foránea (apunta a otra tabla)", ha="left", va="center", fontsize=8.1, fontproperties=FONT_REGULAR, zorder=5)
+    # 1 -> N
+    ax.text(lx + 0.22, ly + lh_b - 1.38, "1", ha="center", va="center", fontsize=8.4, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=5)
+    short_arrow(ax, lx + 0.34, lx + 0.78, ly + lh_b - 1.38, color=NAVY, lw=1.4)
+    ax.text(lx + 0.90, ly + lh_b - 1.38, "N", ha="center", va="center", fontsize=8.4, fontproperties=FONT_BOLD, color=CRIMSON, zorder=5)
+    ax.text(lx + 1.05, ly + lh_b - 1.38, "Una fila puede tener muchas", ha="left", va="center", fontsize=8.1, fontproperties=FONT_REGULAR, zorder=5)
+    ax.text(lx + 1.05, ly + lh_b - 1.62, "filas relacionadas en destino", ha="left", va="center", fontsize=8.1, fontproperties=FONT_REGULAR, zorder=5)
+
+    return save(fig, "diagrama_esquema_thelook", pad=0.14)
+
+
+# ===========================================================================
+# 8. Ventana deslizante (frame) y LAG / LEAD
+# ===========================================================================
+
+def diagrama_ventana_frame_lag_lead() -> list[Path]:
+    W, H = 13.6, 6.2
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "Funciones de ventana con ORDER BY: desplazamiento (LAG / LEAD) y marco móvil (frame).",
+               fontsize=11.8)
+
+    # Divisor vertical central
+    div_x = 6.65
+    ax.plot([div_x, div_x], [0.35, H - 0.65], color=GREY_EDGE, lw=1.2, ls=(0, (4, 3)), zorder=1)
+
+    # ---------- PANEL IZQUIERDO: LAG y LEAD ----------
+    ax.text(0.30, H - 0.68, "1. Desplazamiento: LAG (anterior) y LEAD (siguiente)",
+            ha="left", va="top", fontsize=10.2, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    code_block(ax, 0.30, H - 1.05, [
+        "LAG(ventas, 1)  OVER (ORDER BY mes) AS mes_ant",
+        "LEAD(ventas, 1) OVER (ORDER BY mes) AS mes_sig",
+    ], fontsize=8.0, pad_x=0.14, pad_y=0.10, line_h=0.21)
+
+    rows_ll = [
+        ("Ene", "100", "NULL", "120"),
+        ("Feb", "120", "100",  "140"),
+        ("Mar", "140", "120",  "160"),
+        ("Abr", "160", "140",  "150"),
+        ("May", "150", "160",  "NULL"),
+    ]
+    col_xs = [1.15, 2.25, 3.65, 5.05]
+    col_ws = [0.85, 0.95, 1.15, 1.15]
+    hdrs = ["mes", "ventas", "LAG (ant.)", "LEAD (sig.)"]
+    hdr_y = 3.72
+    for cx, cw, htxt in zip(col_xs, col_ws, hdrs):
+        is_src = htxt in ("mes", "ventas")
+        rounded(ax, cx - cw / 2, hdr_y - 0.20, cw, 0.40,
+                SOURCE_FILL if is_src else WHITE, SOURCE_EDGE if is_src else NAVY,
+                lw=1.35, radius=0.09, zorder=3)
+        ax.text(cx, hdr_y, htxt, ha="center", va="center", fontsize=8.4, fontproperties=FONT_BOLD, zorder=4)
+
+    ys = stack_y(3.38, len(rows_ll), size=0.40, gap=0.11)
+    for r_idx, (m, v, lg, ld) in enumerate(rows_ll):
+        cy = ys[r_idx]
+        is_cur = (r_idx == 2)  # Mar
+        vals = [m, v, lg, ld]
+        for c_idx, (cx, cw, val) in enumerate(zip(col_xs, col_ws, vals)):
+            if is_cur:
+                fill = YELLOW if c_idx < 2 else (BLUE if c_idx == 2 else GREEN)
+                edge = NAVY
+            elif r_idx == 1 and c_idx == 1:
+                fill, edge = BLUE, NAVY
+            elif r_idx == 3 and c_idx == 1:
+                fill, edge = GREEN, NAVY
+            else:
+                fill, edge = WHITE, SOURCE_EDGE if c_idx < 2 else NAVY
+            rounded(ax, cx - cw / 2, cy - 0.20, cw, 0.40, fill, edge, lw=1.25, radius=0.09, zorder=3)
+            is_null = (val == "NULL")
+            ax.text(cx, cy, val, ha="center", va="center",
+                    fontsize=8.5,
+                    fontproperties=FONT_MONO_BOLD if is_null else FONT_BOLD,
+                    color=CRIMSON if is_null else TEXT, zorder=4)
+
+    # Flechas de LAG (Feb -> Mar) y LEAD (Abr -> Mar) en el margen izquierdo / derecho de ventas
+    # LAG: desde borde derecho de ventas[Feb] con arco hacia LAG[Mar]
+    arr_lag = FancyArrowPatch(
+        (col_xs[1] + col_ws[1] / 2 + 0.03, ys[1]),
+        (col_xs[2] - col_ws[2] / 2 - 0.03, ys[2] + 0.04),
+        arrowstyle="-|>", mutation_scale=10, color=NAVY, lw=1.5,
+        connectionstyle="arc3,rad=-0.18", zorder=6,
+    )
+    ax.add_patch(arr_lag)
+    # LEAD: desde borde izquierdo de ventas[Abr] hacia afuera a la izquierda? Mejor: desde ventas[Abr] por debajo o canal derecho
+    # Usemos el canal izquierdo fuera de la tabla para marcar fila actual, y arco limpio a LEAD
+    ax.text(0.32, ys[2], "fila\nactual", ha="center", va="center",
+            fontsize=7.8, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    short_arrow(ax, 0.56, col_xs[0] - col_ws[0] / 2 - 0.04, ys[2], color=NAVY, lw=1.3)
+
+    # Arco LEAD por el borde derecho de LEAD[Mar] desde una etiqueta o desde ventas[Abr] por abajo?
+    # Para cero cruces de texto: ponemos una llave/flecha desde el borde derecho de la tabla (en x=5.95)
+    # que baja desde Abr hasta Mar? Mejor: mostramos un arco limpio desde ventas[Abr] (borde inferior) hasta LEAD[Mar] (borde inferior)
+    # o enrutamos por el canal derecho x=5.90! En x=5.90: LEAD[Mar] está a la derecha, ventas[Abr] no.
+    # Más claro aún: flecha desde ventas[Abr] borde derecho hasta debajo de LAG[Abr] no cruza texto si va al borde inferior de LEAD[Mar]? No, cruza LAG[Abr].
+    # Solución 100% libre de cruces: anotar al costado derecho de la tabla con flechas desde la fila Feb (LAG) y fila Abr (LEAD) hacia la fila Mar!
+    rx_line = 5.82
+    ax.plot([col_xs[3] + col_ws[3] / 2 + 0.06, rx_line, rx_line], [ys[3], ys[3], ys[2]],
+            color="#2E7D32", lw=1.5, zorder=5)
+    short_arrow(ax, rx_line, col_xs[3] + col_ws[3] / 2 + 0.06, ys[2], color="#2E7D32", lw=1.5)
+    ax.text(rx_line + 0.08, (ys[2] + ys[3]) / 2, "LEAD\ntoma\nAbr", ha="left", va="center",
+            fontsize=7.5, fontproperties=FONT_BOLD, color="#2E7D32")
+
+    ax.text(0.30, 0.62,
+            "• En la fila actual (Mar), LAG mira 1 fila atrás (Feb = 120) y LEAD mira 1 fila adelante (Abr = 160).\n"
+            "• En los extremos (Ene sin anterior, May sin siguiente) el resultado es NULL.",
+            ha="left", va="top", fontsize=8.1, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.3)
+
+    # ---------- PANEL DERECHO: MARCO MÓVIL (FRAME) ----------
+    rx0 = 6.95
+    ax.text(rx0, H - 0.68, "2. Marco móvil (ROWS BETWEEN): se desliza fila por fila",
+            ha="left", va="top", fontsize=10.2, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    code_block(ax, rx0, H - 1.05, [
+        "AVG(ventas) OVER (ORDER BY mes",
+        "  ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)",
+    ], fontsize=8.0, pad_x=0.14, pad_y=0.10, line_h=0.21)
+
+    def draw_frame_step(x_left, step_title, cur_idx, frame_indices, avg_txt):
+        ax.text(x_left + 1.35, 3.92, step_title, ha="center", va="center",
+                fontsize=8.8, fontproperties=FONT_BOLD, color=NAVY_DARK)
+        c_m = x_left + 0.48
+        c_v = x_left + 1.32
+        c_r = x_left + 2.28
+        for cx, cw, htxt in ((c_m, 0.72, "mes"), (c_v, 0.78, "ventas"), (c_r, 0.92, "AVG")):
+            is_s = htxt != "AVG"
+            rounded(ax, cx - cw / 2, 3.44, cw, 0.34,
+                    SOURCE_FILL if is_s else WHITE, SOURCE_EDGE if is_s else NAVY, lw=1.2, radius=0.08, zorder=3)
+            ax.text(cx, 3.61, htxt, ha="center", va="center", fontsize=8.0, fontproperties=FONT_BOLD, zorder=4)
+
+        f_ys = stack_y(3.32, 5, size=0.38, gap=0.10)
+        # Marco punteado alrededor de frame_indices (mes + ventas)
+        y_hi = f_ys[min(frame_indices)] + 0.23
+        y_lo = f_ys[max(frame_indices)] - 0.23
+        dashed_box(ax, c_m - 0.42, y_lo, (c_v + 0.45) - (c_m - 0.42), y_hi - y_lo, radius=0.12)
+
+        for idx, (m, v, _, _) in enumerate(rows_ll):
+            cy = f_ys[idx]
+            in_f = idx in frame_indices
+            is_c = idx == cur_idx
+            fill = YELLOW if is_c else (BLUE if in_f else WHITE)
+            edge = NAVY if in_f else FAINT
+            rounded(ax, c_m - 0.36, cy - 0.19, 0.72, 0.38, fill, edge, lw=1.2, radius=0.08, zorder=3)
+            ax.text(c_m, cy, m, ha="center", va="center", fontsize=8.1, fontproperties=FONT_BOLD,
+                    color=TEXT if in_f else NOTE_GREY, zorder=4)
+            rounded(ax, c_v - 0.39, cy - 0.19, 0.78, 0.38, fill, edge, lw=1.2, radius=0.08, zorder=3)
+            ax.text(c_v, cy, v, ha="center", va="center", fontsize=8.1, fontproperties=FONT_BOLD,
+                    color=TEXT if in_f else NOTE_GREY, zorder=4)
+            if is_c:
+                rounded(ax, c_r - 0.46, cy - 0.19, 0.92, 0.38, GREEN, NAVY, lw=1.35, radius=0.08, zorder=3)
+                ax.text(c_r, cy, avg_txt, ha="center", va="center", fontsize=8.2, fontproperties=FONT_BOLD, zorder=4)
+                short_arrow(ax, c_v + 0.45, c_r - 0.48, cy, color=NAVY, lw=1.2)
+            else:
+                rounded(ax, c_r - 0.46, cy - 0.19, 0.92, 0.38, LIGHT_GREY, FAINT, lw=0.9, radius=0.08, zorder=2)
+                ax.text(c_r, cy, "·", ha="center", va="center", fontsize=10, fontproperties=FONT_BOLD, color=FAINT, zorder=3)
+
+    draw_frame_step(7.00, "En fila Feb (Ene–Mar)", 1, [0, 1, 2], "120.0")
+    # Flecha entre pasos
+    short_arrow(ax, 9.95, 10.42, 2.35, color=NAVY, lw=1.6)
+    ax.text(10.18, 2.52, "baja\n1 fila", ha="center", va="bottom", fontsize=7.6, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    draw_frame_step(10.50, "En fila Mar (Feb–Abr)", 2, [1, 2, 3], "140.0")
+
+    ax.text(rx0, 0.62,
+            "• Cada fila evalúa el promedio sobre su propio marco de 3 filas (1 anterior, actual, 1 siguiente).\n"
+            "• Todas las filas originales se conservan; el marco punteado se desplaza hacia abajo.",
+            ha="left", va="top", fontsize=8.1, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.3)
+
+    return save(fig, "diagrama_ventana_frame_lag_lead", pad=0.14)
+
+
+# ===========================================================================
+# 9. Antes y después de la denormalización
+# ===========================================================================
+
+def diagrama_denormalizacion() -> list[Path]:
+    W, H = 13.8, 6.4
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "Antes y después de la denormalización: tablas normalizadas vs. estrella y tabla ancha.",
+               fontsize=11.8)
+
+    # Colores por tabla origen
+    C_ITEMS = GREEN
+    C_ORDERS = BLUE
+    C_PRODS = YELLOW
+    C_USERS = "#F5C6AA"
+
+    # ---------- ZONA IZQUIERDA: MODELO NORMALIZADO ----------
+    ax.text(0.30, H - 0.68, "ANTES · Normalizado (OLTP)", ha="left", va="top",
+            fontsize=10.2, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    rounded(ax, 0.25, 0.80, 4.15, 4.65, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.14, zorder=1)
+
+    def mini_tbl(x, y, w, h, title, cols, fill):
+        rounded(ax, x, y, w, h, WHITE, NAVY, lw=1.25, radius=0.09, zorder=2)
+        rounded(ax, x, y + h - 0.34, w, 0.34, fill, NAVY, lw=1.25, radius=0.09, zorder=3)
+        ax.text(x + w / 2, y + h - 0.17, title, ha="center", va="center",
+                fontsize=8.3, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+        ax.text(x + 0.12, y + (h - 0.34) / 2, cols, ha="left", va="center",
+                fontsize=7.5, fontproperties=FONT_MONO, color=NOTE_GREY, linespacing=1.25, zorder=4)
+
+    mini_tbl(0.45, 4.15, 1.75, 1.05, "users", "PK id\ncountry, age", C_USERS)
+    mini_tbl(2.45, 4.15, 1.75, 1.05, "orders", "PK order_id\nFK user_id\nstatus", C_ORDERS)
+    mini_tbl(1.35, 2.55, 2.05, 1.15, "order_items", "PK id · sale_price\nFK order_id\nFK product_id", C_ITEMS)
+    mini_tbl(1.35, 1.02, 2.05, 1.05, "products", "PK id\nbrand, category", C_PRODS)
+
+    # Flechas entre tablas normalizadas
+    short_arrow(ax, 2.20, 2.45, 4.65, color=NAVY, lw=1.2)
+    ax.annotate("", xy=(2.90, 3.70), xytext=(3.10, 4.15),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.2, mutation_scale=9), zorder=5)
+    ax.annotate("", xy=(2.35, 2.55), xytext=(2.35, 2.07),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.2, mutation_scale=9), zorder=5)
+
+    ax.text(2.32, 0.42, "Sin datos repetidos · exige varios JOIN\nen cada consulta analítica",
+            ha="center", va="center", fontsize=8.0, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.2)
+
+    # Flechas de transición hacia la derecha
+    ax.annotate("", xy=(5.15, 4.55), xytext=(4.45, 3.60),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.7, mutation_scale=12), zorder=5)
+    ax.annotate("", xy=(5.15, 2.20), xytext=(4.45, 2.80),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.7, mutation_scale=12), zorder=5)
+
+    # ---------- ZONA DERECHA SUPERIOR: ESQUEMA ESTRELLA ----------
+    ax.text(5.25, H - 0.68, "DESPUÉS (opción 1) · Esquema de estrella (punto intermedio)",
+            ha="left", va="top", fontsize=10.0, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    rounded(ax, 5.20, 3.62, 8.35, 1.83, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.14, zorder=1)
+
+    # Centro: tabla de hechos
+    fx, fy, fw, fh = 8.15, 4.12, 2.45, 0.85
+    rounded(ax, fx, fy, fw, fh, C_ITEMS, NAVY, lw=1.45, radius=0.11, zorder=3)
+    ax.text(fx + fw / 2, fy + fh * 0.65, "hechos_ventas", ha="center", va="center",
+            fontsize=8.8, fontproperties=FONT_MONO_BOLD, zorder=4)
+    ax.text(fx + fw / 2, fy + fh * 0.28, "sale_price · FKs", ha="center", va="center",
+            fontsize=7.6, fontproperties=FONT_REGULAR, color=TEXT, zorder=4)
+
+    # Dimensiones alrededor
+    dims = [
+        (5.45, 4.22, 1.95, 0.66, "dim_cliente", "country, age", C_USERS),
+        (11.35, 4.22, 1.95, 0.66, "dim_producto", "brand, category", C_PRODS),
+        (8.40, 3.70, 1.95, 0.30, "dim_fecha (año, mes)", "", "#D5C6E8"),
+    ]
+    for dx, dy, dw, dh, dt, ds, df in dims:
+        rounded(ax, dx, dy, dw, dh, df, NAVY, lw=1.2, radius=0.09, zorder=3)
+        if ds:
+            ax.text(dx + dw / 2, dy + dh * 0.66, dt, ha="center", va="center", fontsize=8.0, fontproperties=FONT_MONO_BOLD, zorder=4)
+            ax.text(dx + dw / 2, dy + dh * 0.28, ds, ha="center", va="center", fontsize=7.3, fontproperties=FONT_REGULAR, zorder=4)
+        else:
+            ax.text(dx + dw / 2, dy + dh / 2, dt, ha="center", va="center", fontsize=7.7, fontproperties=FONT_MONO_BOLD, zorder=4)
+
+    short_arrow(ax, 7.40, fx, 4.55, color=NAVY, lw=1.2)
+    short_arrow(ax, 11.35, fx + fw, 4.55, color=NAVY, lw=1.2)
+    ax.annotate("", xy=(9.37, fy), xytext=(9.37, 4.00),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.2, mutation_scale=8), zorder=5)
+
+    # ---------- ZONA DERECHA INFERIOR: TABLA ANCHA (ONE BIG TABLE) ----------
+    ax.text(5.25, 3.38, "DESPUÉS (opción 2) · Tabla ancha (modelo.ventas_detalle · 0 JOINs)",
+            ha="left", va="top", fontsize=10.0, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    rounded(ax, 5.20, 0.80, 8.35, 2.26, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.14, zorder=1)
+
+    wide_cols = [
+        ("item_id",    0.85, C_ITEMS),
+        ("sale_price", 1.02, C_ITEMS),
+        ("order_id",   0.92, C_ORDERS),
+        ("status",     0.95, C_ORDERS),
+        ("category",   0.98, C_PRODS),
+        ("brand",      0.95, C_PRODS),
+        ("country",    0.95, C_USERS),
+        ("age",        0.65, C_USERS),
+    ]
+    wide_rows = [
+        ["501", "89.90", "104", "Complete", "Jeans", "Roble",    "Brasil", "34"],
+        ["502", "45.00", "104", "Complete", "Socks", "Altamira", "Brasil", "34"],
+        ["503", "89.90", "105", "Complete", "Jeans", "Roble",    "Japan",  "29"],
+    ]
+
+    x_cur = 5.42
+    hdr_y = 2.66
+    col_centers = []
+    for cname, cw, cfill in wide_cols:
+        cx = x_cur + cw / 2
+        col_centers.append((cx, cw, cfill))
+        rounded(ax, x_cur, hdr_y - 0.19, cw, 0.38, cfill, NAVY, lw=1.2, radius=0.07, zorder=3)
+        ax.text(cx, hdr_y, cname, ha="center", va="center", fontsize=7.6, fontproperties=FONT_MONO_BOLD, zorder=4)
+        x_cur += cw + 0.08
+
+    w_ys = stack_y(2.36, len(wide_rows), size=0.36, gap=0.08)
+    for r_i, r_vals in enumerate(wide_rows):
+        cy = w_ys[r_i]
+        for (cx, cw, cfill), val in zip(col_centers, r_vals):
+            rounded(ax, cx - cw / 2, cy - 0.18, cw, 0.36, WHITE, NAVY, lw=0.95, radius=0.06, zorder=3)
+            ax.text(cx, cy, val, ha="center", va="center", fontsize=7.8, fontproperties=FONT_REGULAR, zorder=4)
+
+    ax.text(9.38, 0.42,
+            "El color del encabezado indica la tabla de origen · Atributos como Brasil / 34 / Complete se repiten a propósito para leer sin JOIN.",
+            ha="center", va="center", fontsize=8.0, fontproperties=FONT_REGULAR, color=NOTE_GREY)
+
+    return save(fig, "diagrama_denormalizacion", pad=0.14)
+
+
+# ===========================================================================
+# 10. Flujo de MERGE (carga incremental)
+# ===========================================================================
+
+def diagrama_merge_incremental() -> list[Path]:
+    W, H = 13.4, 6.25
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "MERGE (carga incremental): actualiza filas coincidentes e inserta filas nuevas en una sola operación.",
+               fontsize=11.6)
+
+    def draw_mini_table(x, y_top, title, cols, rows, hdr_fill=SOURCE_FILL, hdr_edge=SOURCE_EDGE):
+        col_ws = [0.68, 1.08, 1.38]
+        total_w = sum(col_ws) + 2 * 0.06
+        # Título de tabla
+        rounded(ax, x, y_top - 0.40, total_w, 0.40, hdr_fill, hdr_edge, lw=1.35, radius=0.10, zorder=3)
+        ax.text(x + total_w / 2, y_top - 0.20, title, ha="center", va="center",
+                fontsize=8.8, fontproperties=FONT_BOLD, zorder=4)
+        # Encabezados de columna
+        cy_h = y_top - 0.64
+        cx = x
+        cxs = []
+        for cw, cname in zip(col_ws, cols):
+            cxs.append((cx + cw / 2, cw))
+            rounded(ax, cx, cy_h - 0.15, cw, 0.30, LIGHT_GREY, SOURCE_EDGE, lw=0.95, radius=0.06, zorder=3)
+            ax.text(cx + cw / 2, cy_h, cname, ha="center", va="center", fontsize=7.6, fontproperties=FONT_MONO_BOLD, zorder=4)
+            cx += cw + 0.06
+        # Filas
+        ry = cy_h - 0.22
+        row_ys = []
+        for vals, fill, edge in rows:
+            cy = ry - 0.19
+            row_ys.append(cy)
+            for (ccx, cw), val in zip(cxs, vals):
+                rounded(ax, ccx - cw / 2, cy - 0.18, cw, 0.36, fill, edge, lw=1.15, radius=0.07, zorder=3)
+                ax.text(ccx, cy, val, ha="center", va="center", fontsize=8.0, fontproperties=FONT_BOLD, zorder=4)
+            ry -= 0.43
+        return dict(x=x, x_right=x + total_w, w=total_w, row_ys=row_ys)
+
+    # Izquierda arriba: origen (clientes_cambios)
+    t_orig = draw_mini_table(
+        0.30, 5.45, "origen: clientes_cambios",
+        ["id", "country", "state"],
+        [
+            (["100", "Brasil", "Actualizado"], GREEN, NAVY),
+            (["300", "Japan",  "Tokyo"],       BLUE,  NAVY),
+        ],
+    )
+    # Izquierda abajo: destino inicial (clientes)
+    t_dest0 = draw_mini_table(
+        0.30, 3.00, "destino inicial: clientes",
+        ["id", "country", "state"],
+        [
+            (["100", "Brasil", "SP"], GREEN, NAVY),
+            (["200", "Brasil", "RJ"], LIGHT_GREY, SOURCE_EDGE),
+        ],
+    )
+
+    # Centro: caja de comparación ON destino.id = cambios.id
+    mx, my, mw, mh = 4.35, 3.35, 2.55, 1.05
+    rounded(ax, mx, my, mw, mh, WHITE, NAVY, lw=1.6, radius=0.14, zorder=3)
+    ax.text(mx + mw / 2, my + mh * 0.66, "Comparar por clave", ha="center", va="center",
+            fontsize=9.2, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=4)
+    ax.text(mx + mw / 2, my + mh * 0.28, "ON destino.id = cambios.id", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+
+    # Flechas de origen y destino hacia comparar
+    ax.annotate("", xy=(mx, my + mh * 0.72), xytext=(t_orig["x_right"] + 0.06, 4.50),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.5, mutation_scale=11), zorder=5)
+    ax.annotate("", xy=(mx, my + mh * 0.28), xytext=(t_dest0["x_right"] + 0.06, 2.20),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.5, mutation_scale=11), zorder=5)
+
+    # Dos ramas de decisión (MATCHED vs NOT MATCHED)
+    bx, bw, bh = 7.45, 2.00, 0.92
+    # Rama 1: MATCHED -> UPDATE
+    by1 = 4.30
+    rounded(ax, bx, by1, bw, bh, GREEN, NAVY, lw=1.4, radius=0.11, zorder=3)
+    ax.text(bx + bw / 2, by1 + bh * 0.68, "WHEN MATCHED", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(bx + bw / 2, by1 + bh * 0.30, "→ UPDATE (id = 100)", ha="center", va="center",
+            fontsize=8.2, fontproperties=FONT_BOLD, color=TEXT, zorder=4)
+
+    # Rama 2: NOT MATCHED -> INSERT
+    by2 = 2.95
+    rounded(ax, bx, by2, bw, bh, BLUE, NAVY, lw=1.4, radius=0.11, zorder=3)
+    ax.text(bx + bw / 2, by2 + bh * 0.68, "WHEN NOT MATCHED", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(bx + bw / 2, by2 + bh * 0.30, "→ INSERT (id = 300)", ha="center", va="center",
+            fontsize=8.2, fontproperties=FONT_BOLD, color=TEXT, zorder=4)
+
+    # Rama 3: sin cambios en el lote
+    by3 = 1.75
+    rounded(ax, bx, by3, bw, 0.68, LIGHT_GREY, SOURCE_EDGE, lw=1.1, ls=(0, (3, 2)), radius=0.10, zorder=3)
+    ax.text(bx + bw / 2, by3 + 0.34, "sin cambio en lote\n(id = 200 permanece)", ha="center", va="center",
+            fontsize=7.7, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.2, zorder=4)
+
+    # Flechas desde comparar a las 2 ramas
+    ax.annotate("", xy=(bx, by1 + bh / 2), xytext=(mx + mw, my + mh * 0.72),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.5, mutation_scale=11), zorder=5)
+    ax.annotate("", xy=(bx, by2 + bh / 2), xytext=(mx + mw, my + mh * 0.28),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.5, mutation_scale=11), zorder=5)
+
+    # Derecha: destino final actualizado (ordenadas en paralelo con las 3 ramas: cero cruces)
+    t_dest1 = draw_mini_table(
+        9.95, 5.05, "destino final: clientes",
+        ["id", "country", "state"],
+        [
+            (["100", "Brasil", "Actualizado"], GREEN, NAVY),
+            (["300", "Japan",  "Tokyo"],       BLUE,  NAVY),
+            (["200", "Brasil", "RJ"],          LIGHT_GREY, SOURCE_EDGE),
+        ],
+        hdr_fill=WHITE, hdr_edge=NAVY,
+    )
+
+    # Flechas paralelas desde las 3 ramas hacia las 3 filas del destino final
+    ax.annotate("", xy=(t_dest1["x"] - 0.05, t_dest1["row_ys"][0]), xytext=(bx + bw, by1 + bh / 2),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.4, mutation_scale=10), zorder=5)
+    ax.annotate("", xy=(t_dest1["x"] - 0.05, t_dest1["row_ys"][1]), xytext=(bx + bw, by2 + bh / 2),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.4, mutation_scale=10), zorder=5)
+    ax.annotate("", xy=(t_dest1["x"] - 0.05, t_dest1["row_ys"][2]), xytext=(bx + bw, by3 + 0.34),
+                arrowprops=dict(arrowstyle="-|>", color=SOURCE_EDGE, lw=1.2, ls=(0, (3, 2)), mutation_scale=9), zorder=4)
+
+    # Bloque SQL compacto abajo
+    code_block(ax, 0.30, 0.96, [
+        "MERGE INTO clientes AS destino USING clientes_cambios AS cambios ON destino.id = cambios.id",
+        "WHEN MATCHED THEN UPDATE SET state = cambios.state   WHEN NOT MATCHED THEN INSERT ...;",
+    ], fontsize=7.9, pad_x=0.16, pad_y=0.10, line_h=0.22)
+
+    return save(fig, "diagrama_merge_incremental", pad=0.14)
+
+
+# ===========================================================================
+# 11. ROW_NUMBER(), RANK() y DENSE_RANK() con empates
+# ===========================================================================
+
+def diagrama_ranking_empates() -> list[Path]:
+    W, H = 12.6, 5.7
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "Numeración con empates: diferencia entre ROW_NUMBER(), RANK() y DENSE_RANK().",
+               fontsize=12.0)
+
+    code_block(ax, 0.30, H - 0.65, [
+        "SELECT name, retail_price,",
+        "  ROW_NUMBER() OVER (ORDER BY retail_price DESC) AS rn,",
+        "  RANK()       OVER (ORDER BY retail_price DESC) AS rk,",
+        "  DENSE_RANK() OVER (ORDER BY retail_price DESC) AS drk  FROM products;",
+    ], fontsize=8.2, pad_x=0.16, pad_y=0.10, line_h=0.205)
+
+    cols = [
+        ("name",          2.55, True),
+        ("retail_price",  1.35, True),
+        ("ROW_NUMBER()",  2.15, False),
+        ("RANK()",        2.15, False),
+        ("DENSE_RANK()",  2.15, False),
+    ]
+    rows = [
+        ("Chaqueta Roble",  "$95.00", "1", "1", "1", "norm"),
+        ("Jeans Altamira",  "$80.00", "2", "2", "2", "tie"),
+        ("Abrigo Marea",    "$80.00", "3", "2", "2", "tie"),
+        ("Suéter Lince",    "$65.00", "4", "4", "3", "after"),
+        ("Camisa Pampa",    "$50.00", "5", "5", "4", "norm"),
+    ]
+
+    x_start = 0.60
+    hdr_y = 3.72
+    cxs = []
+    xc = x_start
+    for cname, cw, is_src in cols:
+        cx = xc + cw / 2
+        cxs.append((cx, cw, is_src))
+        rounded(ax, xc, hdr_y - 0.22, cw, 0.44,
+                SOURCE_FILL if is_src else WHITE, SOURCE_EDGE if is_src else NAVY, lw=1.4, radius=0.09, zorder=3)
+        ax.text(cx, hdr_y, cname, ha="center", va="center",
+                fontsize=8.6, fontproperties=FONT_MONO_BOLD, zorder=4)
+        xc += cw + 0.14
+
+    ys = stack_y(3.38, len(rows), size=0.40, gap=0.10)
+    for r_i, (nm, pr, rn, rk, drk, kind) in enumerate(rows):
+        cy = ys[r_i]
+        vals = [nm, pr, rn, rk, drk]
+        for c_i, ((cx, cw, is_src), val) in enumerate(zip(cxs, vals)):
+            if kind == "tie":
+                fill = YELLOW
+                edge = NAVY
+            elif kind == "after" and c_i == 3:
+                fill, edge = PALE_RED, CRIMSON
+            elif kind == "after" and c_i == 4:
+                fill, edge = GREEN, NAVY
+            else:
+                fill, edge = WHITE, SOURCE_EDGE if is_src else NAVY
+            rounded(ax, cx - cw / 2, cy - 0.20, cw, 0.40, fill, edge, lw=1.25, radius=0.08, zorder=3)
+            ax.text(cx, cy, val, ha="center", va="center",
+                    fontsize=8.8 if c_i >= 2 else 8.4,
+                    fontproperties=FONT_BOLD,
+                    color=CRIMSON if (kind == "after" and c_i == 3) else TEXT, zorder=4)
+
+    # Llave señalando el empate a la derecha de la tabla
+    rx_brace = x_start + sum(c[1] for c in cols) + 4 * 0.14 + 0.10
+    tip_x, tip_y = curly_brace(ax, rx_brace, ys[2] - 0.16, ys[1] + 0.16, depth=0.15, color=NAVY_DARK, lw=1.6)
+    ax.text(tip_x + 0.10, tip_y, "empate\n($80.00)", ha="left", va="center",
+            fontsize=8.3, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    # Tarjetas explicativas debajo de cada columna de numeración
+    notes = [
+        (cxs[2][0], cxs[2][1], WHITE, NAVY,    "Numeración única\n1, 2, 3, 4, 5"),
+        (cxs[3][0], cxs[3][1], PALE_RED, CRIMSON, "Mismo número y salta el 3\n1, 2, 2, 4, 5"),
+        (cxs[4][0], cxs[4][1], GREEN, NAVY,    "Mismo número sin saltos\n1, 2, 2, 3, 4"),
+    ]
+    for cx, cw, nf, ne, ntxt in notes:
+        rounded(ax, cx - cw / 2, 0.25, cw, 0.62, nf, ne, lw=1.15, radius=0.09, zorder=3)
+        ax.text(cx, 0.56, ntxt, ha="center", va="center", fontsize=7.9, fontproperties=FONT_BOLD,
+                color=CRIMSON if ne == CRIMSON else TEXT, linespacing=1.22, zorder=4)
+
+    return save(fig, "diagrama_ranking_empates", pad=0.14)
+
+
+# ===========================================================================
+# 12. CTE (WITH) en cascada vs. subconsulta anidada
+# ===========================================================================
+
+def diagrama_cte_vs_subconsulta() -> list[Path]:
+    W, H = 13.4, 6.25
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "CTE (WITH) en cascada frente a subconsulta anidada: misma consulta, distinta legibilidad.",
+               fontsize=11.8)
+
+    div_x = 6.65
+    ax.plot([div_x, div_x], [0.35, H - 0.65], color=GREY_EDGE, lw=1.2, ls=(0, (4, 3)), zorder=1)
+
+    # ---------- IZQUIERDA: SUBCONSULTA ANIDADA ----------
+    ax.text(0.30, H - 0.68, "Subconsulta anidada · se lee de adentro hacia afuera",
+            ha="left", va="top", fontsize=10.1, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    # Caja exterior (3)
+    rounded(ax, 0.30, 1.05, 6.00, 4.05, LIGHT_GREY, NAVY, lw=1.5, radius=0.14, zorder=2)
+    ax.text(0.50, 4.86, "3. Consulta externa: SELECT category, ventas WHERE ventas > (...)",
+            ha="left", va="center", fontsize=8.4, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=4)
+
+    # Caja media superior (FROM)
+    rounded(ax, 0.60, 3.55, 5.40, 1.06, BLUE, NAVY, lw=1.3, radius=0.11, zorder=3)
+    ax.text(0.80, 4.40, "1a. Subconsulta en FROM (ventas por categoría)", ha="left", va="center",
+            fontsize=8.3, fontproperties=FONT_BOLD, zorder=4)
+    ax.text(0.80, 3.95, "SELECT p.category, SUM(oi.sale_price) AS ventas\nFROM order_items JOIN products ... GROUP BY p.category",
+            ha="left", va="center", fontsize=7.2, fontproperties=FONT_MONO, color=TEXT, linespacing=1.25, zorder=4)
+
+    # Caja media inferior (WHERE AVG)
+    rounded(ax, 0.60, 1.32, 5.40, 2.10, YELLOW, NAVY, lw=1.3, radius=0.11, zorder=3)
+    ax.text(0.80, 3.18, "2. Subconsulta en WHERE: SELECT AVG(ventas) FROM (...)", ha="left", va="center",
+            fontsize=8.3, fontproperties=FONT_BOLD, zorder=4)
+
+    # Caja más interna (repite 1a!)
+    rounded(ax, 0.92, 1.56, 4.76, 1.28, PALE_RED, CRIMSON, lw=1.35, ls=(0, (4, 2)), radius=0.10, zorder=4)
+    ax.text(1.12, 2.58, "1b. Subconsulta interna (¡repite el mismo cálculo!)", ha="left", va="center",
+            fontsize=8.2, fontproperties=FONT_BOLD, color=CRIMSON, zorder=5)
+    ax.text(1.12, 2.14, "SELECT p.category, SUM(oi.sale_price) AS ventas\nFROM order_items JOIN products ... GROUP BY p.category",
+            ha="left", va="center", fontsize=7.2, fontproperties=FONT_MONO, color=TEXT, linespacing=1.25, zorder=5)
+
+    ax.text(0.30, 0.72,
+            "• El ojo salta de adentro hacia afuera (1 → 2 → 3).\n"
+            "• Si el cálculo se necesita dos veces, hay que duplicarlo.",
+            ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.3)
+
+    # ---------- DERECHA: CTE EN CASCADA ----------
+    rx = 7.00
+    ax.text(rx, H - 0.68, "CTE con WITH · flujo secuencial de arriba hacia abajo",
+            ha="left", va="top", fontsize=10.1, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    # Bloque 1: cte_1
+    rounded(ax, rx, 4.02, 6.05, 1.08, BLUE, NAVY, lw=1.45, radius=0.12, zorder=3)
+    ax.text(rx + 0.20, 4.84, "1. WITH ventas_cat AS (...)", ha="left", va="center",
+            fontsize=8.8, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(rx + 0.20, 4.38, "Calcula ventas por categoría una sola vez.\nProduce una tabla temporal con nombre: ventas_cat.",
+            ha="left", va="center", fontsize=8.0, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.22, zorder=4)
+
+    # Flecha 1 -> 2
+    ax.annotate("", xy=(rx + 3.02, 3.62), xytext=(rx + 3.02, 4.02),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.7, mutation_scale=12), zorder=5)
+
+    # Bloque 2: cte_2
+    rounded(ax, rx, 2.54, 6.05, 1.08, YELLOW, NAVY, lw=1.45, radius=0.12, zorder=3)
+    ax.text(rx + 0.20, 3.36, "2. promedio AS (SELECT AVG(ventas) FROM ventas_cat)", ha="left", va="center",
+            fontsize=8.3, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(rx + 0.20, 2.90, "Reutiliza ventas_cat sin repetir el JOIN ni el GROUP BY.\nProduce una fila con el promedio global.",
+            ha="left", va="center", fontsize=8.0, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.22, zorder=4)
+
+    # Flecha 2 -> 3
+    ax.annotate("", xy=(rx + 3.02, 2.14), xytext=(rx + 3.02, 2.54),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.7, mutation_scale=12), zorder=5)
+
+    # Bloque 3: SELECT final
+    rounded(ax, rx, 1.05, 6.05, 1.09, GREEN, NAVY, lw=1.5, radius=0.12, zorder=3)
+    ax.text(rx + 0.20, 1.88, "3. SELECT * FROM ventas_cat WHERE ventas > (SELECT avg FROM promedio)", ha="left", va="center",
+            fontsize=7.2, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(rx + 0.20, 1.42, "Consulta final limpia: lee ambos bloques previos por su nombre.",
+            ha="left", va="center", fontsize=8.1, fontproperties=FONT_REGULAR, color=TEXT, zorder=4)
+
+    ax.text(rx, 0.72,
+            "• Cada bloque tiene un nombre claro y se lee en orden natural (1 → 2 → 3).\n"
+            "• El cálculo de ventas por categoría se escribe una sola vez.",
+            ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.3)
+
+    return save(fig, "diagrama_cte_vs_subconsulta", pad=0.14)
+
+
+# ===========================================================================
+# 13. UNION ALL vs. UNION DISTINCT
+# ===========================================================================
+
+def diagrama_union_all_vs_distinct() -> list[Path]:
+    W, H = 13.0, 5.8
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "UNION ALL apila todas las filas; UNION DISTINCT elimina las filas duplicadas.",
+               fontsize=12.0)
+
+    def mini_set_table(x, y_top, title, rows, hdr_fill=SOURCE_FILL, hdr_edge=SOURCE_EDGE):
+        w1, w2 = 0.90, 1.75
+        tw = w1 + w2 + 0.08
+        rounded(ax, x, y_top - 0.38, tw, 0.38, hdr_fill, hdr_edge, lw=1.35, radius=0.09, zorder=3)
+        ax.text(x + tw / 2, y_top - 0.19, title, ha="center", va="center", fontsize=8.8, fontproperties=FONT_BOLD, zorder=4)
+        cy_h = y_top - 0.60
+        for cx, cw, htxt in ((x + w1 / 2, w1, "order_id"), (x + w1 + 0.08 + w2 / 2, w2, "evento")):
+            rounded(ax, cx - cw / 2, cy_h - 0.14, cw, 0.28, LIGHT_GREY, SOURCE_EDGE, lw=0.95, radius=0.06, zorder=3)
+            ax.text(cx, cy_h, htxt, ha="center", va="center", fontsize=7.6, fontproperties=FONT_MONO_BOLD, zorder=4)
+        ry = cy_h - 0.20
+        for item in rows:
+            cy = ry - 0.18
+            if item == "GHOST":
+                ghost_pill(ax, x + tw / 2, cy, tw, mark="×  duplicado eliminado (102 · enviada)")
+            else:
+                v1, v2, fill, edge = item
+                rounded(ax, x, cy - 0.17, w1, 0.34, fill, edge, lw=1.15, radius=0.07, zorder=3)
+                ax.text(x + w1 / 2, cy, v1, ha="center", va="center", fontsize=8.2, fontproperties=FONT_BOLD, zorder=4)
+                rounded(ax, x + w1 + 0.08, cy - 0.17, w2, 0.34, fill, edge, lw=1.15, radius=0.07, zorder=3)
+                ax.text(x + w1 + 0.08 + w2 / 2, cy, v2, ha="center", va="center", fontsize=8.2, fontproperties=FONT_BOLD, zorder=4)
+            ry -= 0.41
+        return dict(x=x, x_right=x + tw, y_mid=(y_top + ry) / 2, y_bot=ry)
+
+    # Izquierda: Consulta A y Consulta B
+    ta = mini_set_table(0.35, 5.05, "Consulta A (lote 1)", [
+        ("101", "creada",  WHITE,  NAVY),
+        ("102", "enviada", YELLOW, NAVY),
+    ])
+    tb = mini_set_table(0.35, 2.75, "Consulta B (lote 2)", [
+        ("102", "enviada", YELLOW, NAVY),
+        ("103", "entregada", WHITE, NAVY),
+    ])
+    ax.text(1.72, 0.95, "Mismo número de columnas\ny tipos compatibles", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_REGULAR, color=NOTE_GREY, linespacing=1.2)
+
+    # Etiquetas de operador en el centro
+    ax.annotate("", xy=(5.15, 4.35), xytext=(ta["x_right"] + 0.15, 3.80),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=12), zorder=5)
+    ax.annotate("", xy=(5.15, 4.20), xytext=(tb["x_right"] + 0.15, 2.30),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=12), zorder=5)
+
+    # Flechas hacia UNION DISTINCT
+    ax.annotate("", xy=(5.15, 1.85), xytext=(ta["x_right"] + 0.15, 3.55),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=12), zorder=5)
+    ax.annotate("", xy=(5.15, 1.70), xytext=(tb["x_right"] + 0.15, 2.05),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=12), zorder=5)
+
+    # Cajas de operación
+    rounded(ax, 5.20, 3.88, 2.15, 0.72, BLUE, NAVY, lw=1.45, radius=0.11, zorder=3)
+    ax.text(6.275, 4.36, "UNION ALL", ha="center", va="center", fontsize=9.2, fontproperties=FONT_MONO_BOLD, zorder=4)
+    ax.text(6.275, 4.06, "conserva todo", ha="center", va="center", fontsize=7.9, fontproperties=FONT_REGULAR, zorder=4)
+
+    rounded(ax, 5.20, 1.38, 2.15, 0.72, GREEN, NAVY, lw=1.45, radius=0.11, zorder=3)
+    ax.text(6.275, 1.86, "UNION DISTINCT", ha="center", va="center", fontsize=8.8, fontproperties=FONT_MONO_BOLD, zorder=4)
+    ax.text(6.275, 1.56, "deduplica", ha="center", va="center", fontsize=7.9, fontproperties=FONT_REGULAR, zorder=4)
+
+    short_arrow(ax, 7.35, 7.95, 4.24, color=NAVY, lw=1.6)
+    short_arrow(ax, 7.35, 7.95, 1.74, color=NAVY, lw=1.6)
+
+    # Derecha arriba: Resultado UNION ALL (4 filas)
+    mini_set_table(8.05, 5.25, "Resultado · 4 filas", [
+        ("101", "creada",    WHITE,  NAVY),
+        ("102", "enviada",   YELLOW, NAVY),
+        ("102", "enviada",   YELLOW, NAVY),
+        ("103", "entregada", WHITE,  NAVY),
+    ], hdr_fill=WHITE, hdr_edge=NAVY)
+    ax.text(10.95, 4.22, "duplicado\nconservado\n(más rápido)", ha="left", va="center",
+            fontsize=8.0, fontproperties=FONT_BOLD, color=NAVY_DARK, linespacing=1.22)
+
+    # Derecha abajo: Resultado UNION DISTINCT (3 filas + fantasma)
+    mini_set_table(8.05, 2.70, "Resultado · 3 filas", [
+        ("101", "creada",    WHITE,  NAVY),
+        ("102", "enviada",   YELLOW, NAVY),
+        "GHOST",
+        ("103", "entregada", WHITE,  NAVY),
+    ], hdr_fill=WHITE, hdr_edge=NAVY)
+    ax.text(10.95, 1.65, "solo queda\nuna copia\núnica", ha="left", va="center",
+            fontsize=8.0, fontproperties=FONT_BOLD, color="#2E7D32", linespacing=1.22)
+
+    return save(fig, "diagrama_union_all_vs_distinct", pad=0.14)
+
+
+# ===========================================================================
+# 14. Filtrado con NULL (= NULL vs. IS NULL y COALESCE)
+# ===========================================================================
+
+def diagrama_filtrado_null() -> list[Path]:
+    W, H = 13.4, 5.8
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "Valores NULL: = NULL devuelve vacío; IS NULL encuentra ausencias y COALESCE las sustituye.",
+               fontsize=11.7)
+
+    # Izquierda: tabla origen products
+    tx = 0.30
+    w1, w2, w3 = 0.62, 1.18, 1.02
+    tw = w1 + w2 + w3 + 0.12
+    rounded(ax, tx, 4.28, tw, 0.44, SOURCE_FILL, SOURCE_EDGE, lw=1.4, radius=0.10, zorder=3)
+    ax.text(tx + tw / 2, 4.50, "FROM products", ha="center", va="center", fontsize=9.0, fontproperties=FONT_MONO_BOLD, zorder=4)
+    cxs = [tx + w1 / 2, tx + w1 + 0.06 + w2 / 2, tx + w1 + w2 + 0.12 + w3 / 2]
+    cws = [w1, w2, w3]
+    for cx, cw, htxt in zip(cxs, cws, ["id", "name", "brand"]):
+        rounded(ax, cx - cw / 2, 3.88, cw, 0.30, LIGHT_GREY, SOURCE_EDGE, lw=0.95, radius=0.06, zorder=3)
+        ax.text(cx, 4.03, htxt, ha="center", va="center", fontsize=7.8, fontproperties=FONT_MONO_BOLD, zorder=4)
+
+    src_rows = [
+        ("10", "Camisa",  "Roble", False),
+        ("11", "Gorra",   "NULL",  True),
+        ("12", "Bufanda", "Marea", False),
+    ]
+    ys = stack_y(3.78, 3, size=0.40, gap=0.12)
+    for r_i, (rid, rnm, rbr, is_n) in enumerate(src_rows):
+        cy = ys[r_i]
+        for c_i, (cx, cw, val) in enumerate(zip(cxs, cws, [rid, rnm, rbr])):
+            fill = YELLOW if is_n else WHITE
+            edge = CRIMSON if (is_n and c_i == 2) else SOURCE_EDGE
+            rounded(ax, cx - cw / 2, cy - 0.20, cw, 0.40, fill, edge, lw=1.25 if is_n else 1.0, radius=0.07, zorder=3)
+            ax.text(cx, cy, val, ha="center", va="center",
+                    fontsize=8.3,
+                    fontproperties=FONT_MONO_BOLD if (is_n and c_i == 2) else FONT_BOLD,
+                    color=CRIMSON if (is_n and c_i == 2) else TEXT, zorder=4)
+
+    # Dos caminos paralelos saliendo de la fila id=11 (NULL)
+    x_src_r = tx + tw + 0.08
+    # Camino superior: WHERE brand = NULL (incorrecto)
+    ax.annotate("", xy=(4.05, 4.28), xytext=(x_src_r, ys[1] + 0.08),
+                arrowprops=dict(arrowstyle="-|>", color=CRIMSON, lw=1.6, mutation_scale=11), zorder=5)
+    rounded(ax, 4.10, 3.72, 3.35, 1.12, PALE_RED, CRIMSON, lw=1.5, radius=0.12, zorder=3)
+    ax.text(5.775, 4.55, "WHERE brand = NULL", ha="center", va="center",
+            fontsize=9.0, fontproperties=FONT_MONO_BOLD, color=CRIMSON, zorder=4)
+    ax.text(5.775, 4.12, "NULL = NULL → UNKNOWN\n(no es TRUE; descarta toda fila)", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.22, zorder=4)
+
+    short_arrow(ax, 7.45, 8.20, 4.28, color=CRIMSON, lw=1.6)
+    rounded(ax, 8.25, 3.72, 4.80, 1.12, WHITE, CRIMSON, lw=1.4, ls=(0, (4, 2.5)), radius=0.12, zorder=3)
+    ax.text(10.65, 4.44, "Resultado: 0 filas (vacío)", ha="center", va="center",
+            fontsize=9.4, fontproperties=FONT_BOLD, color=CRIMSON, zorder=4)
+    ax.text(10.65, 4.04, "Error frecuente: parece que no hay productos sin marca.", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_REGULAR, color=NOTE_GREY, zorder=4)
+
+    # Camino inferior: WHERE brand IS NULL -> COALESCE
+    ax.annotate("", xy=(4.05, 2.02), xytext=(x_src_r, ys[1] - 0.08),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=11), zorder=5)
+    rounded(ax, 4.10, 1.46, 3.35, 1.12, BLUE, NAVY, lw=1.5, radius=0.12, zorder=3)
+    ax.text(5.775, 2.29, "WHERE brand IS NULL", ha="center", va="center",
+            fontsize=9.0, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(5.775, 1.86, "Comprueba ausencia de valor\n→ fila id = 11 (Gorra) SÍ pasa", ha="center", va="center",
+            fontsize=8.0, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.22, zorder=4)
+
+    short_arrow(ax, 7.45, 8.20, 2.02, color=NAVY, lw=1.6)
+    rounded(ax, 8.25, 1.46, 4.80, 1.12, GREEN, NAVY, lw=1.5, radius=0.12, zorder=3)
+    ax.text(10.65, 2.29, "COALESCE(brand, 'Sin marca')", ha="center", va="center",
+            fontsize=8.8, fontproperties=FONT_MONO_BOLD, color=TEXT, zorder=4)
+    ax.text(10.65, 1.84, "Resultado:  id = 11  |  Gorra  |  'Sin marca'", ha="center", va="center",
+            fontsize=8.6, fontproperties=FONT_BOLD, color=TEXT, zorder=4)
+
+    # Nota inferior
+    rounded(ax, 0.30, 0.28, 12.75, 0.72, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.10, zorder=1.5)
+    ax.text(6.675, 0.64,
+            "Regla: NULL representa ausencia de valor (desconocido). Usa siempre IS NULL / IS NOT NULL para filtrar y COALESCE() para dar un valor por omisión.",
+            ha="center", va="center", fontsize=8.3, fontproperties=FONT_REGULAR, color=NAVY_DARK, zorder=4)
+
+    return save(fig, "diagrama_filtrado_null", pad=0.14)
+
+
+# ===========================================================================
+# 15. OLTP vs. OLAP (acceso por fila vs. barrido por columna)
+# ===========================================================================
+
+def diagrama_oltp_vs_olap() -> list[Path]:
+    W, H = 13.4, 5.9
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "OLTP frente a OLAP: acceso por fila para operar vs. barrido por columna para analizar.",
+               fontsize=11.8)
+
+    div_x = 6.70
+    ax.plot([div_x, div_x], [0.35, H - 0.65], color=GREY_EDGE, lw=1.2, ls=(0, (4, 3)), zorder=1)
+
+    tbl_hdrs = ["order_id", "user_id", "country", "total"]
+    tbl_rows = [
+        ("1041", "218", "Brasil", "$89"),
+        ("1042", "504", "México", "$140"),
+        ("1043", "112", "Japan",  "$65"),
+        ("1044", "309", "Brasil", "$120"),
+        ("1045", "415", "México", "$95"),
+    ]
+    cws = [1.05, 0.95, 1.05, 0.95]
+
+    def draw_grid(x0, y_top, mode):
+        hdr_y = y_top
+        cxs = []
+        xc = x0
+        for cw, htxt in zip(cws, tbl_hdrs):
+            cx = xc + cw / 2
+            cxs.append((cx, cw))
+            hl_col = (mode == "olap" and htxt == "total")
+            rounded(ax, xc, hdr_y - 0.18, cw, 0.36,
+                    GREEN if hl_col else SOURCE_FILL, NAVY if hl_col else SOURCE_EDGE, lw=1.25, radius=0.07, zorder=3)
+            ax.text(cx, hdr_y, htxt, ha="center", va="center", fontsize=8.0, fontproperties=FONT_MONO_BOLD, zorder=4)
+            xc += cw + 0.08
+        ys = stack_y(hdr_y - 0.26, len(tbl_rows), size=0.38, gap=0.08)
+        for r_i, rvals in enumerate(tbl_rows):
+            cy = ys[r_i]
+            for c_i, ((cx, cw), val) in enumerate(zip(cxs, rvals)):
+                if mode == "oltp" and r_i == 1:
+                    fill, edge, lw = BLUE, NAVY, 1.4
+                elif mode == "olap" and c_i == 3:
+                    fill, edge, lw = GREEN, NAVY, 1.4
+                else:
+                    fill, edge, lw = WHITE, FAINT, 0.95
+                rounded(ax, cx - cw / 2, cy - 0.19, cw, 0.38, fill, edge, lw=lw, radius=0.07, zorder=3)
+                ax.text(cx, cy, val, ha="center", va="center", fontsize=8.2,
+                        fontproperties=FONT_BOLD if lw > 1.0 else FONT_REGULAR,
+                        color=TEXT if lw > 1.0 else NOTE_GREY, zorder=4)
+        return cxs, ys
+
+    # ---------- IZQUIERDA: OLTP ----------
+    ax.text(0.30, H - 0.68, "OLTP · Procesamiento transaccional (por fila)",
+            ha="left", va="top", fontsize=10.3, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    cxs_l, ys_l = draw_grid(0.55, 4.55, "oltp")
+    # Marco punteado horizontal sobre la fila 1042
+    dashed_box(ax, 0.45, ys_l[1] - 0.24, sum(cws) + 3 * 0.08 + 0.20, 0.48, radius=0.10)
+    # Etiqueta a la derecha de la fila
+    short_arrow(ax, 0.55 + sum(cws) + 3 * 0.08 + 0.14, 5.20, ys_l[1], color=NAVY, lw=1.5)
+    ax.text(5.28, ys_l[1], "1 fila\ncompleta", ha="left", va="center",
+            fontsize=8.3, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    rounded(ax, 0.30, 0.38, 6.05, 1.32, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.12, zorder=1.5)
+    ax.text(0.50, 1.50,
+            "• Lee o escribe pocas filas completas a la vez.\n"
+            "• Ej.: registrar una compra o consultar la orden 1042.\n"
+            "• Datos normalizados; alta concurrencia (PostgreSQL, MySQL).",
+            ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.35, zorder=4)
+
+    # ---------- DERECHA: OLAP ----------
+    rx0 = 7.00
+    ax.text(rx0, H - 0.68, "OLAP · Procesamiento analítico (por columna)",
+            ha="left", va="top", fontsize=10.3, fontproperties=FONT_BOLD, color=NAVY_DARK)
+    cxs_r, ys_r = draw_grid(7.25, 4.55, "olap")
+    # Marco punteado vertical sobre la columna total
+    tx_col = cxs_r[3][0]
+    dashed_box(ax, tx_col - cws[3] / 2 - 0.07, ys_r[-1] - 0.24, cws[3] + 0.14,
+               (ys_r[0] + 0.24) - (ys_r[-1] - 0.24), radius=0.10)
+    # Flecha hacia caja SUM(total)
+    short_arrow(ax, tx_col + cws[3] / 2 + 0.10, 12.15, ys_r[2], color=NAVY, lw=1.5)
+    rounded(ax, 12.20, ys_r[2] - 0.42, 1.00, 0.84, GREEN, NAVY, lw=1.4, radius=0.10, zorder=3)
+    ax.text(12.70, ys_r[2] + 0.14, "SUM", ha="center", va="center", fontsize=8.3, fontproperties=FONT_MONO_BOLD, zorder=4)
+    ax.text(12.70, ys_r[2] - 0.16, "$509", ha="center", va="center", fontsize=9.2, fontproperties=FONT_BOLD, zorder=4)
+
+    rounded(ax, rx0, 0.38, 6.10, 1.32, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.12, zorder=1.5)
+    ax.text(rx0 + 0.20, 1.50,
+            "• Recorre solo las columnas necesarias en millones de filas.\n"
+            "• Ej.: SUM(total) por mes, país o categoría de producto.\n"
+            "• Almacenamiento columnar (DuckDB, BigQuery, Snowflake).",
+            ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=TEXT, linespacing=1.35, zorder=4)
+
+    return save(fig, "diagrama_oltp_vs_olap", pad=0.14)
+
+
+# ===========================================================================
+# 16. Tabla física (CREATE TABLE ... AS) vs. VIEW
+# ===========================================================================
+
+def diagrama_tabla_vs_vista() -> list[Path]:
+    W, H = 13.4, 5.9
+    fig, ax = new_canvas(W, H)
+    title_text(ax, 0.25, H - 0.18,
+               "CREATE TABLE ... AS guarda una foto congelada; CREATE VIEW ejecuta la consulta en vivo.",
+               fontsize=11.8)
+
+    # Izquierda: tabla base users + evento INSERT posterior
+    rounded(ax, 0.30, 3.15, 2.85, 1.75, SOURCE_FILL, SOURCE_EDGE, lw=1.45, radius=0.12, zorder=2)
+    ax.text(1.725, 4.62, "Tabla base: users", ha="center", va="center", fontsize=9.4, fontproperties=FONT_MONO_BOLD, zorder=4)
+    rounded(ax, 0.55, 3.92, 2.35, 0.42, WHITE, SOURCE_EDGE, lw=1.1, radius=0.07, zorder=3)
+    ax.text(1.725, 4.13, "t = 0 · Brasil: 420", ha="center", va="center", fontsize=8.5, fontproperties=FONT_BOLD, zorder=4)
+    rounded(ax, 0.55, 3.35, 2.35, 0.42, GREEN, NAVY, lw=1.25, radius=0.07, zorder=3)
+    ax.text(1.725, 3.56, "t = 1 · Brasil: 421", ha="center", va="center", fontsize=8.5, fontproperties=FONT_BOLD, zorder=4)
+
+    # Caja de evento INSERT debajo de users
+    rounded(ax, 0.30, 1.65, 2.85, 0.92, BLUE, NAVY, lw=1.35, radius=0.11, zorder=2)
+    ax.text(1.725, 2.28, "INSERT INTO users ...", ha="center", va="center", fontsize=8.3, fontproperties=FONT_MONO_BOLD, zorder=4)
+    ax.text(1.725, 1.92, "Llega 1 cliente nuevo\nde Brasil (t = 1)", ha="center", va="center", fontsize=8.0, fontproperties=FONT_REGULAR, linespacing=1.2, zorder=4)
+    ax.annotate("", xy=(1.725, 3.15), xytext=(1.725, 2.57),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.5, mutation_scale=11), zorder=5)
+
+    # ---------- CARRIL SUPERIOR: TABLA FÍSICA (CTAS) ----------
+    # Flecha desde t=0 hacia CTAS
+    ax.annotate("", xy=(4.05, 4.45), xytext=(3.15, 4.25),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, mutation_scale=11), zorder=5)
+    ax.text(3.60, 4.62, "en t = 0", ha="center", va="center", fontsize=7.8, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    rounded(ax, 4.10, 3.45, 4.55, 1.65, YELLOW, NAVY, lw=1.5, radius=0.12, zorder=2)
+    ax.text(6.375, 4.82, "Tabla física · CREATE TABLE ... AS", ha="center", va="center",
+            fontsize=9.3, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=4)
+    ax.text(6.375, 4.35, "Guarda una copia propia en disco (foto congelada).", ha="center", va="center",
+            fontsize=8.2, fontproperties=FONT_REGULAR, color=TEXT, zorder=4)
+    rounded(ax, 4.65, 3.65, 3.45, 0.44, WHITE, NAVY, lw=1.15, radius=0.07, zorder=3)
+    ax.text(6.375, 3.87, "Datos guardados:  Brasil = 420", ha="center", va="center",
+            fontsize=8.6, fontproperties=FONT_BOLD, zorder=4)
+
+    short_arrow(ax, 8.65, 9.35, 4.28, color=NAVY, lw=1.6)
+    rounded(ax, 9.40, 3.55, 3.70, 1.45, WHITE, NAVY, lw=1.35, radius=0.12, zorder=2)
+    ax.text(11.25, 4.72, "SELECT en t = 1", ha="center", va="center", fontsize=8.6, fontproperties=FONT_MONO_BOLD, color=NAVY_DARK, zorder=4)
+    rounded(ax, 10.05, 4.10, 2.40, 0.40, YELLOW, NAVY, lw=1.2, radius=0.07, zorder=3)
+    ax.text(11.25, 4.30, "Brasil: 420", ha="center", va="center", fontsize=9.2, fontproperties=FONT_BOLD, zorder=4)
+    ax.text(11.25, 3.80, "No ve el INSERT hasta recargar.", ha="center", va="center",
+            fontsize=7.9, fontproperties=FONT_REGULAR, color=CRIMSON, zorder=4)
+
+    # ---------- CARRIL INFERIOR: VISTA (VIEW) ----------
+    ax.annotate("", xy=(4.05, 2.15), xytext=(3.15, 3.50),
+                arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.6, ls=(0, (4, 2.5)), mutation_scale=11), zorder=5)
+    ax.text(3.62, 3.05, "consulta\nen vivo", ha="left", va="center", fontsize=7.6, fontproperties=FONT_BOLD, color=NAVY_DARK)
+
+    rounded(ax, 4.10, 1.25, 4.55, 1.65, WHITE, NAVY, lw=1.5, ls=(0, (4.5, 2.5)), radius=0.12, zorder=2)
+    ax.text(6.375, 2.62, "Vista · CREATE VIEW", ha="center", va="center",
+            fontsize=9.3, fontproperties=FONT_BOLD, color=NAVY_DARK, zorder=4)
+    ax.text(6.375, 2.15, "No guarda filas: guarda solo la definición SQL.", ha="center", va="center",
+            fontsize=8.2, fontproperties=FONT_REGULAR, color=TEXT, zorder=4)
+    rounded(ax, 4.55, 1.45, 3.65, 0.44, LIGHT_GREY, SOURCE_EDGE, lw=1.05, radius=0.07, zorder=3)
+    ax.text(6.375, 1.67, "SELECT country, COUNT(*) FROM users ...", ha="center", va="center",
+            fontsize=7.8, fontproperties=FONT_MONO, zorder=4)
+
+    short_arrow(ax, 8.65, 9.35, 2.08, color=NAVY, lw=1.6)
+    rounded(ax, 9.40, 1.35, 3.70, 1.45, WHITE, NAVY, lw=1.35, radius=0.12, zorder=2)
+    ax.text(11.25, 2.52, "SELECT en t = 1", ha="center", va="center", fontsize=8.6, fontproperties=FONT_MONO_BOLD, color=NAVY_DARK, zorder=4)
+    rounded(ax, 10.05, 1.90, 2.40, 0.40, GREEN, NAVY, lw=1.2, radius=0.07, zorder=3)
+    ax.text(11.25, 2.10, "Brasil: 421", ha="center", va="center", fontsize=9.2, fontproperties=FONT_BOLD, zorder=4)
+    ax.text(11.25, 1.60, "Siempre refleja los datos actuales.", ha="center", va="center",
+            fontsize=7.9, fontproperties=FONT_REGULAR, color="#2E7D32", zorder=4)
+
+    # Nota inferior comparativa
+    rounded(ax, 0.30, 0.25, 12.80, 0.65, LIGHT_GREY, "#D5DCE3", lw=1.0, radius=0.10, zorder=1.5)
+    ax.text(6.70, 0.575,
+            "Tabla física (CTAS): rápida al consultar, ocupa espacio, requiere recarga.   ·   Vista (VIEW): sin copia en disco, siempre actualizada, recalcula en cada lectura.",
+            ha="center", va="center", fontsize=8.2, fontproperties=FONT_REGULAR, color=NAVY_DARK, zorder=4)
+
+    return save(fig, "diagrama_tabla_vs_vista", pad=0.14)
+
+
 # ===========================================================================
 # Main
 # ===========================================================================
@@ -1406,6 +2507,16 @@ def main() -> None:
         diagrama_ventana_group_by,
         diagrama_algebra_relacional,
         diagrama_join_venn,
+        diagrama_esquema_thelook,
+        diagrama_ventana_frame_lag_lead,
+        diagrama_denormalizacion,
+        diagrama_merge_incremental,
+        diagrama_ranking_empates,
+        diagrama_cte_vs_subconsulta,
+        diagrama_union_all_vs_distinct,
+        diagrama_filtrado_null,
+        diagrama_oltp_vs_olap,
+        diagrama_tabla_vs_vista,
     ]
     written: list[Path] = []
     for fn in generators:
