@@ -672,7 +672,7 @@ def _draw_group_count_having(ax, xs, widths, y_data, show_select=False, select_x
         xs_sel, ws_sel, xs_ord, ws_ord = select_xs[:4]
         fetch_spec = select_xs[4:] if len(select_xs) > 4 else None
         having_pairs = [(b, n, y) for (b, n), y in zip(GROUP_COUNTS, group_ys) if n > 35]
-        pw2 = min((ws_sel - 0.10) / 2 - 0.03, 1.05)
+        pw2 = min((ws_sel - 0.10) / 2 + 0.02, 1.05)
         c1 = xs_sel + ws_sel / 2 - (pw2 + 0.05) / 2
         c2 = xs_sel + ws_sel / 2 + (pw2 + 0.05) / 2
         if header_names:
@@ -866,8 +866,8 @@ def diagrama_where_having():
 # ===========================================================================
 
 def diagrama_join_duplicacion():
-    two_w = 1.50
-    join_w = 1.60
+    two_w = 1.62
+    join_w = 1.72
     agg_w = 1.55
     count_w = 0.95
     widths = [two_w, 1.30, join_w, agg_w, count_w]
@@ -908,7 +908,7 @@ def diagrama_join_duplicacion():
     c1 = xs[0] + widths[0] / 2 - (hw + GAP) / 2
     c2 = xs[0] + widths[0] / 2 + (hw + GAP) / 2
     pill(ax, c1, y_hdr, "order_id", fill=WHITE, w=hw, fontsize=6.8)
-    pill(ax, c2, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw, fontsize=6.2)
+    pill(ax, c2 + 0.03, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw + 0.12, fontsize=6.2)
     ys_o = stack_y(y_data, 2, size=CELL, gap=GAP + CELL + 0.15)
     for (oid, n, g), y in zip(ORDERS_ROWS, ys_o):
         cell(ax, c1, y, oid, fill=ORDER_FILL[g])
@@ -927,7 +927,7 @@ def diagrama_join_duplicacion():
     cxj1 = xs[2] + widths[2] / 2 - (CELL + GAP) / 2
     cxj2 = xs[2] + widths[2] / 2 + (CELL + GAP) / 2
     pill(ax, xs[2] + widths[2] / 2 - (hw + GAP) / 2, y_hdr, "order_id", fill=WHITE, w=hw, fontsize=6.8)
-    pill(ax, xs[2] + widths[2] / 2 + (hw + GAP) / 2, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw, fontsize=6.2)
+    pill(ax, xs[2] + widths[2] / 2 + (hw + GAP) / 2 + 0.03, y_hdr, "num_of_item", fill=WHITE, edge=CRIMSON, w=hw + 0.12, fontsize=6.2)
     ys_j = stack_y(y_data, 3, size=CELL, gap=GAP)
     for (oid, n, g), y in zip(JOIN_ROWS, ys_j):
         cell(ax, cxj1, y, oid, fill=ORDER_FILL[g])
@@ -979,13 +979,17 @@ def diagrama_join_duplicacion():
     header_box(ax, xs[4], y_head, widths[4], HEAD_H, "COUNT(*)", fontsize=9.5)
     cxc = xs[4] + widths[4] / 2
     cell(ax, cxc, mid_all, "3", fill=WHITE, edge=NAVY)
-    # guía tenue: COUNT(*) cuenta las filas que produjo el JOIN (por debajo de las leyendas).
+    # guía tenue: COUNT(*) cuenta las filas que produjo el JOIN.
+    # Baja desde el bloque JOIN, pasa por debajo de todas las leyendas y sube por fuera,
+    # a la derecha, para entrar al 3 por su lado derecho sin cruzar ningún texto.
     y_cap = ys_j[-1] - CELL / 2 - 0.10
-    y_guide = y_cap - 0.86
+    y_guide = y_cap - 1.02
     x_from = xs[2] + widths[2] / 2
-    ax.plot([x_from, x_from, cxc, cxc], [y_cap - 0.66, y_guide, y_guide, mid_all - CELL / 2 - 0.08],
+    x_right = xs[4] + widths[4] + 0.22
+    ax.plot([x_from, x_from, x_right, x_right, cxc + CELL / 2 + 0.09],
+            [y_cap - 0.70, y_guide, y_guide, mid_all, mid_all],
             color=SOURCE_EDGE, lw=1.0, ls=(0, (3, 2.2)), zorder=1.2, solid_capstyle="round")
-    ax.annotate("", xy=(cxc, mid_all - CELL / 2 - 0.02), xytext=(cxc, mid_all - CELL / 2 - 0.10),
+    ax.annotate("", xy=(cxc + CELL / 2 + 0.02, mid_all), xytext=(cxc + CELL / 2 + 0.10, mid_all),
                 arrowprops=dict(arrowstyle="-|>", color=SOURCE_EDGE, lw=1.0, mutation_scale=8), zorder=1.3)
 
     caption(ax, xs[4] + widths[4] / 2, ys_j[-1] - CELL / 2 - 0.10, "cuenta las filas\ndel JOIN\n(3 artículos)")
@@ -1011,7 +1015,16 @@ def diagrama_ventana_group_by():
     code_est_h = 0.12 * 2 + 6 * 0.205
     mid_gap = 0.28
     bot = 0.50
-    width = left_m + cols_w + right_m
+    def _code_w(lines, fontsize=7.8, pad_x=0.14):
+        return pad_x * 2 + max(len(line) for line in lines) * 0.0122 * fontsize + 0.06
+
+    _xs = []
+    _x = left_m
+    for i, w in enumerate(widths):
+        _xs.append(_x)
+        _x += w + (gaps[i] if i < len(gaps) else 0)
+    _x_code_w = max(_xs[3], _xs[1] + _code_w(QUERY_GROUP) + 0.25)
+    width = max(left_m + cols_w + right_m, _x_code_w + _code_w(QUERY_WINDOW) + right_m + 0.05)
     height = 0.18 + top_text + code_est_h + mid_gap + HEAD_H + 0.14 + body_h + bot
     fig, ax = new_canvas(width, height)
 
@@ -1170,7 +1183,7 @@ def diagrama_algebra_relacional():
         c1 = x0 + w / 2 - (pw + 0.05) / 2
         c2 = x0 + w / 2 + (pw + 0.05) / 2
         pill(ax, c1, y_hdr, names[0], fill=WHITE, w=pw, fontsize=7.2)
-        pill(ax, c2, y_hdr, names[1], fill=WHITE, edge=right_edge, w=pw, fontsize=6.8 if len(names[1]) > 8 else 7.0)
+        pill(ax, c2, y_hdr, names[1], fill=WHITE, edge=right_edge, w=pw, fontsize=5.6 if len(names[1]) > 8 else 7.0)
         n = len(rows) + (1 if ellipsis else 0)
         ys = stack_y(y_start, n)
         data_ys = ys[:-1] if ellipsis else ys
@@ -1376,7 +1389,7 @@ def diagrama_join_venn():
     ax.text(lx + 0.46, ly, "columnas de la otra tabla vacías", ha="left", va="center", fontsize=8.6, fontproperties=FONT_REGULAR, zorder=5)
     ly -= 0.42
     ax.plot([lx, x0 + pw - 0.28], [ly + 0.12, ly + 0.12], color="#D5DCE3", lw=1.0, zorder=3)
-    ax.text(lx, ly - 0.02, "izquierda = tabla del FROM\nderecha = tabla después de JOIN\n\nEl diagrama de Venn muestra qué\nfilas se conservan. Cuántas veces se\nrepite una fila (1:N) se ve en el\ndiagrama de duplicación de filas.",
+    ax.text(lx, ly + 0.12, "izquierda = tabla del FROM\nderecha = tabla después de JOIN\n\nEl diagrama de Venn muestra qué\nfilas se conservan. Cuántas veces se\nrepite una fila (1:N) se ve en el\ndiagrama de duplicación de filas.",
             ha="left", va="top", fontsize=8.2, fontproperties=FONT_REGULAR, color=NAVY_DARK, zorder=5, linespacing=1.2)
     return save(fig, "diagrama_join_venn", pad=0.10)
 

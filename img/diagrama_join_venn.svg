@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-21T13:52:31.541506</dc:date>
+    <dc:date>2026-12-21T13:56:09.996372</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -2758,7 +2758,7 @@ z
    </g>
    <g id="text_16">
     <!-- izquierda = tabla del FROM -->
-    <g style="fill: #2a6099" transform="translate(413.5752 317.324108) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 309.562508) scale(0.082 -0.082)">
      <defs>
       <path id="SourceSansPro-Regular-78c" d="M 218 2599 
 L 218 2995 
@@ -2896,7 +2896,7 @@ z
      <use xlink:href="#SourceSansPro-Regular-e" transform="translate(1036.84375 0)"/>
     </g>
     <!-- derecha = tabla después de JOIN -->
-    <g style="fill: #2a6099" transform="translate(413.5752 331.618784) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 323.857184) scale(0.082 -0.082)">
      <defs>
       <path id="SourceSansPro-Regular-13f" d="M 1779 -77 
 Q 1363 -77 1027 115 
@@ -2987,9 +2987,9 @@ z
      <use xlink:href="#SourceSansPro-Regular-f" transform="translate(1296.328125 0)"/>
     </g>
     <!--  -->
-    <g style="fill: #2a6099" transform="translate(413.5752 343.2696) scale(0.082 -0.082)"/>
+    <g style="fill: #2a6099" transform="translate(413.5752 335.508) scale(0.082 -0.082)"/>
     <!-- El diagrama de Venn muestra qué -->
-    <g style="fill: #2a6099" transform="translate(413.5752 359.564948) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 351.803347) scale(0.082 -0.082)">
      <defs>
       <path id="SourceSansPro-Regular-6" d="M 576 0 
 L 576 4198 
@@ -3118,7 +3118,7 @@ z
      <use xlink:href="#SourceSansPro-Regular-13f" transform="translate(1343.03125 0)"/>
     </g>
     <!-- filas se conservan. Cuántas veces se -->
-    <g style="fill: #2a6099" transform="translate(413.5752 374.446436) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 366.684836) scale(0.082 -0.082)">
      <defs>
       <path id="SourceSansPro-Regular-4" d="M 2163 -77 
 Q 1638 -77 1225 182 
@@ -3222,7 +3222,7 @@ z
      <use xlink:href="#SourceSansPro-Regular-20" transform="translate(1432.046875 0)"/>
     </g>
     <!-- repite una fila (1:N) se ve en el -->
-    <g style="fill: #2a6099" transform="translate(413.5752 387.466908) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 379.705308) scale(0.082 -0.082)">
      <defs>
       <path id="SourceSansPro-Regular-519" d="M 1370 -1126 
 Q 973 -480 749 227 
@@ -3301,7 +3301,7 @@ z
      <use xlink:href="#SourceSansPro-Regular-27" transform="translate(1216.5 0)"/>
     </g>
     <!-- diagrama de duplicación de filas. -->
-    <g style="fill: #2a6099" transform="translate(413.5752 401.601427) scale(0.082 -0.082)">
+    <g style="fill: #2a6099" transform="translate(413.5752 393.839828) scale(0.082 -0.082)">
      <use xlink:href="#SourceSansPro-Regular-1f"/>
      <use xlink:href="#SourceSansPro-Regular-24" transform="translate(55.5 0)"/>
      <use xlink:href="#SourceSansPro-Regular-1c" transform="translate(80.203125 0)"/>

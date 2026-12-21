@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-21T13:52:31.195402</dc:date>
+    <dc:date>2026-12-21T13:56:09.661577</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -995,7 +995,7 @@ z
    </g>
    <g id="text_3">
     <!-- traffic_source -->
-    <g style="fill: #1a1a1a" transform="translate(66.708281 208.074) scale(0.068 -0.068)">
+    <g style="fill: #1a1a1a" transform="translate(70.392938 207.6996) scale(0.056 -0.056)">
      <defs>
       <path id="SourceSansPro-Bold-2f" d="M 1651 -77 
 Q 1056 -77 793 268 
@@ -2206,7 +2206,7 @@ z
    </g>
    <g id="text_54">
     <!-- traffic_source -->
-    <g style="fill: #1a1a1a" transform="translate(547.927481 208.074) scale(0.068 -0.068)">
+    <g style="fill: #1a1a1a" transform="translate(551.612138 207.6996) scale(0.056 -0.056)">
      <use xlink:href="#SourceSansPro-Bold-2f"/>
      <use xlink:href="#SourceSansPro-Bold-2d" transform="translate(38.796875 0)"/>
      <use xlink:href="#SourceSansPro-Bold-1c" transform="translate(76.390625 0)"/>
