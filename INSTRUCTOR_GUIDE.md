@@ -35,7 +35,8 @@ Al terminar, el participante podrá:
 | 40 | Agregaciones y ejercicios 1 a 3 | «Agregaciones» |
 | 40 | `JOIN`, duplicación de filas, `CASE` y ejercicios 1 a 3 | «Combinación de tablas y lógica condicional» |
 | 15 | Descanso | |
-| 40 | Fechas, subconsultas, *CTE* contra subconsultas y ejercicios 1 a 3 | «Fechas, subconsultas y expresiones de tabla comunes» |
+| 20 | Tipos temporales, rangos semiabiertos, aritmética de fechas y ejercicios 1 a 3 | «Fechas» |
+| 25 | Subconsultas, *CTE* (`WITH`), `EXISTS`, `UNION` y ejercicios 1 a 2 | «Subconsultas y expresiones de tabla comunes» |
 | 40 | Funciones de ventana y ejercicios 1 a 3 | «Funciones de ventana» |
 | 40 | Tablas, vistas, *DML* y `MERGE` como ejercicio 3, más los ejercicios 1 y 2 | «Tablas, vistas y carga de datos» |
 | 35 | Denormalización, arquitecturas de *data warehouse*, demostración de la tabla ancha y ejercicios 1 y 2 | «Denormalización» |
@@ -49,7 +50,8 @@ En clase se resuelven **23 ejercicios** y ningún reto. La sección **Práctica 
 - «Consultas básicas»: `NULL` no es igual a nada (ni a `NULL`). `FETCH FIRST` y `LIMIT` recortan el resultado, no la búsqueda.
 - «Agregaciones»: la regla de oro de `GROUP BY`. Mostrar que *DuckDB* rechaza la consulta inválida que *SQLite* aceptaría.
 - «Combinación de tablas y lógica condicional»: identificar la granularidad de cada tabla antes de combinar.
-- «Fechas, subconsultas y expresiones de tabla comunes»: rangos semiabiertos para fechas; *CTE* para pasos de transformación, subconsultas para filtros cortos.
+- «Fechas»: rangos semiabiertos (`>=` y `<`) para columnas `TIMESTAMP` y conversión de `INTERVAL` a número con `EXTRACT`.
+- «Subconsultas y expresiones de tabla comunes»: *CTE* (`WITH`) para pasos de transformación legibles, subconsultas para filtros puntuales y `EXISTS` para evitar duplicados.
 - «Funciones de ventana»: `ROW_NUMBER` + filtro es el patrón de deduplicación más usado en ingeniería de datos.
 - «Tablas, vistas y carga de datos»: `MERGE` es la base de la carga incremental; deduplicar el lote antes de aplicarlo.
 - «Denormalización»: una tabla denormalizada debe tener exactamente las filas de su tabla de hechos. La construcción de la tabla ancha es demostración del instructor.
