@@ -28,6 +28,7 @@ Cuando el material usa el término en inglés, la columna «Término en el mater
 | **arquitectura Inmon** | Inmon architecture | (arquitectura de Inmon) | Arquitectura de *data warehouse* que primero construye un EDW normalizado, en 3FN, y de él deriva los *data marts*. | C 08; AE 08 |
 | **arquitectura Kimball** | Kimball architecture | (arquitectura de Kimball) | Arquitectura de *data warehouse* que modela de forma dimensional desde el inicio, con star schemas. | C 08; AE 08 |
 | **AS** | as | (como) | Palabra que asigna un alias. | C 01–08; AE 01–08 |
+| **assert** | assert | (afirmación / comprobación) | Instrucción de *Python* que verifica una condición y detiene la celda con un mensaje orientador si no se cumple; se usa en los notebooks de autoestudio para comprobar los ejercicios. | AE 01–08 |
 | **atomicidad** | atomicity | (atomicidad) | La transacción ocurre completa o no ocurre: no se queda a la mitad. | AE 00, 07 |
 | **ATTACH** | attach | (adjuntar) | Conecta otra base de datos para consultarla desde la base abierta, por ejemplo los datos del taller en sólo lectura. | C 07, 08; AE 07, 08 |
 | **AVG** | avg | (promedio) | Calcula el promedio de los valores de una columna. | C 03, 05–07; AE 02, 03, 05–08 |
