@@ -16,7 +16,7 @@
     Los cuadernos se ejecutan en memoria: el script NO modifica los archivos del repositorio.
 
 Uso:
-    python scripts/ejecutar_autoestudio.py --estricto autoestudio/0[0-8]_*.ipynb autoestudio/soluciones/0[0-8]_*_soluciones.ipynb
+    python scripts/ejecutar_autoestudio.py --estricto autoestudio/0[0-9]_*.ipynb autoestudio/soluciones/0[0-9]_*_soluciones.ipynb
     python scripts/ejecutar_autoestudio.py --estricto [0-9][0-9]_*.ipynb soluciones/[0-9][0-9]_*_soluciones.ipynb
 
 Opciones:

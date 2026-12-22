@@ -55,14 +55,14 @@ A lo largo del taller se analizan los datos de **TheLook**, una tienda de ropa e
 | :--- | :--- | :--- |
 | 1. Fundamentos | *SQL* en ingeniería y analítica, *ANSI SQL*, *DuckDB*, `SELECT`, `WHERE`, `NULL`, `ORDER BY`, `FETCH FIRST` | «Introducción»<br>«Consultas básicas» |
 | 2. Resumir y combinar | Agregaciones, `GROUP BY`, `HAVING`, `JOIN`, `CASE` | «Agregaciones»<br>«Combinación de tablas y lógica condicional» |
-| 3. Análisis | Fechas e intervalos, subconsultas, *CTE*, funciones de ventana | «Fechas, subconsultas y expresiones de tabla comunes»<br>«Funciones de ventana» |
+| 3. Análisis | Fechas e intervalos, subconsultas, *CTE*, funciones de ventana | «Fechas»<br>«Subconsultas y expresiones de tabla comunes»<br>«Funciones de ventana» |
 | 4. Ingeniería de datos | *DDL*, *DML*, `MERGE`, vistas, denormalización | «Tablas, vistas y carga de datos»<br>«Denormalización» |
 
 ### Práctica
 
 * Los *notebooks* de «Introducción» a «Denormalización» terminan con **ejercicios de clase** y, en la sección **Práctica adicional**, ejercicios y retos para resolver fuera de clase, de forma autónoma.
 * Las versiones resueltas están en `soluciones/` (`NN_..._soluciones.ipynb`).
-* El **autoestudio** está en `autoestudio/`: un notebook por tema, del 00 al 08, para practicar sin instructor, empezando por [«Sistemas de almacenamiento de datos, tablas y por qué SQL»](autoestudio/00_autoestudio_almacenes_y_tablas.ipynb). Sus versiones resueltas están en `autoestudio/soluciones/`, y los términos técnicos se explican en el [glosario](autoestudio/glosario.md).
+* El **autoestudio** está en `autoestudio/`: un notebook por tema, del 00 al 09, para practicar sin instructor, empezando por [«Sistemas de almacenamiento de datos, tablas y por qué SQL»](autoestudio/00_autoestudio_almacenes_y_tablas.ipynb). Sus versiones resueltas están en `autoestudio/soluciones/`, y los términos técnicos se explican en el [glosario](autoestudio/glosario.md).
 
 ### 📚 Contenidos
 
@@ -71,10 +71,11 @@ A lo largo del taller se analizan los datos de **TheLook**, una tienda de ropa e
 - [«Consultas básicas»](02_consultas_basicas.ipynb)
 - [«Agregaciones»](03_agregaciones.ipynb)
 - [«Combinación de tablas y lógica condicional»](04_joins_y_case.ipynb)
-- [«Fechas, subconsultas y expresiones de tabla comunes»](05_fechas_subconsultas_y_cte.ipynb)
-- [«Funciones de ventana»](06_funciones_de_ventana.ipynb)
-- [«Tablas, vistas y carga de datos»](07_tablas_vistas_y_carga.ipynb)
-- [«Denormalización»](08_denormalizacion.ipynb)
+- [«Fechas»](05_fechas.ipynb)
+- [«Subconsultas y expresiones de tabla comunes»](06_subconsultas_y_cte.ipynb)
+- [«Funciones de ventana»](07_funciones_de_ventana.ipynb)
+- [«Tablas, vistas y carga de datos»](08_tablas_vistas_y_carga.ipynb)
+- [«Denormalización»](09_denormalizacion.ipynb)
 
 #### 🔹 Módulo 1: Fundamentos
 * «Introducción» - tablas, relaciones y álgebra relacional; *OLTP* y *OLAP*; *SQL* en ingeniería y analítica; historia de *SQL* e importancia de *ANSI SQL*; dialectos; por qué *DuckDB* y sus alternativas; entorno, celdas `%%sql` y datos del taller; `INFORMATION_SCHEMA`.
@@ -85,7 +86,8 @@ A lo largo del taller se analizan los datos de **TheLook**, una tienda de ropa e
 * «Combinación de tablas y lógica condicional» - Claves primarias y foráneas; `INNER JOIN` y `LEFT JOIN`; varias tablas; duplicación de filas; `CASE`, agrupamiento por `CASE` y pivotes con agregación condicional.
 
 #### 🔹 Módulo 3: Análisis
-* «Fechas, subconsultas y expresiones de tabla comunes» - `DATE`, `TIMESTAMP` e `INTERVAL`; `CAST` y `EXTRACT`; rangos semiabiertos; aritmética de fechas; subconsultas escalares, con `IN`, en `FROM` y correlacionadas con `EXISTS`; `WITH`; *CTE* contra subconsultas; `UNION ALL` y `UNION DISTINCT`.
+* «Fechas» - `DATE`, `TIMESTAMP` e `INTERVAL`; `CAST` y `EXTRACT`; rangos semiabiertos; aritmética de fechas.
+* «Subconsultas y expresiones de tabla comunes» - subconsultas escalares, con `IN`, en `FROM` y correlacionadas con `EXISTS`; `WITH`; *CTE* contra subconsultas; `UNION ALL` y `UNION DISTINCT`.
 * «Funciones de ventana» - `OVER` y `PARTITION BY`; agregaciones como ventana; `ROW_NUMBER`, `RANK`, `DENSE_RANK`; deduplicación y último registro; `LAG` y `LEAD`; acumulados y promedios móviles con `ROWS BETWEEN`.
 
 #### 🔹 Módulo 4: Ingeniería de datos
